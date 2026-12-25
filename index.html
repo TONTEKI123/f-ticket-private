@@ -1,0 +1,2428 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fチケット管理</title>
+<meta name="theme-color" content="#005bac">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --f-blue: #005bac;
+    --f-dark-blue: #004080;
+    --f-light-blue: #e0f2fe;
+    --bg-gray: #f0f4f8;
+    --border-color: #cbd5e1;
+    --text-main: #1e293b;
+    --text-sub: #64748b;
+    --green: #047857;
+    --amber: #d97706;
+    --red: #dc2626;
+    --white: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; }
+  body { background-color: var(--bg-gray); color: var(--text-main); padding-bottom: 36px; line-height: 1.5; }
+
+  /* ヘッダー */
+  header {
+    background: linear-gradient(135deg, var(--f-blue), var(--f-dark-blue));
+    color: var(--white);
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    box-shadow: 0 2px 6px rgba(0, 64, 128, 0.25);
+  }
+  .logo-area { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 800; letter-spacing: 0.02em; }
+  .logo-icon-img {
+    width: 38px; height: 38px; border-radius: 10px;
+    object-fit: cover; flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.24);
+    border: 1px solid rgba(255,255,255,0.45);
+    background: var(--white);
+  }
+  .header-actions { display: flex; align-items: center; gap: 8px; }
+  .menu-btn {
+    background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.25);
+    color: var(--white); font-size: 1.35rem; width: 38px; height: 38px;
+    border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s;
+  }
+  .menu-btn:hover { background: rgba(255,255,255,0.25); }
+
+  /* メインコンテナ */
+  .main-wrap { max-width: 1024px; margin: 0 auto; }
+
+  /* ナビゲーションタブ */
+  .tabs { display: flex; gap: 6px; padding: 10px 10px 0; }
+  .tab {
+    flex: 1; text-align: center; padding: 10px 6px; font-size: 0.82rem; font-weight: 700;
+    border-radius: 8px 8px 0 0; border: 1px solid var(--border-color); border-bottom: none;
+    background: #e2e8f0; color: var(--f-dark-blue); cursor: pointer;
+    transition: all 0.15s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tab:hover { background: #dbeafe; }
+  .tab.active { background: var(--f-blue); color: var(--white); border-color: var(--f-blue); }
+
+  .container { padding: 0 10px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* カレンダーセクション */
+  .calendar-box {
+    background: var(--white); border-radius: 0 0 10px 10px; overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06); margin-bottom: 14px;
+    border: 1px solid var(--border-color);
+  }
+  .calendar-header {
+    background: var(--f-blue); color: var(--white); padding: 10px 14px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    font-weight: 700; font-size: 0.95rem;
+  }
+  .month-selector { display: flex; align-items: center; gap: 5px; }
+  .month-selector select, .month-selector button {
+    padding: 5px 9px; border-radius: 6px; border: none; font-size: 0.85rem;
+  }
+  .month-selector select { background: var(--white); color: var(--text-main); font-weight: 600; cursor: pointer; }
+  .month-selector button {
+    background: var(--white); color: var(--f-blue); font-weight: 700; cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .month-selector button:hover { opacity: 0.9; }
+  .month-nav-btn { background: rgba(255,255,255,0.2) !important; color: var(--white) !important; padding: 5px 8px !important; }
+
+  .legend-bar {
+    display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 7px 12px;
+    background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 0.72rem; color: var(--text-sub);
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 4px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+  table.calendar { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  table.calendar th { padding: 6px 2px; font-size: 0.8rem; background: #f8fafc; border: 1px solid #e2e8f0; font-weight: 700; }
+  table.calendar th.sun { background: #fee2e2; color: var(--red); }
+  table.calendar th.sat { background: #e0f2fe; color: #0284c7; }
+  table.calendar td {
+    height: 82px; vertical-align: top; padding: 4px; border: 1px solid #e2e8f0;
+    font-size: 0.82rem; font-weight: 700; background: var(--white); transition: background 0.12s;
+  }
+  table.calendar td.sun { color: var(--red); }
+  table.calendar td.sat { color: #0284c7; }
+  table.calendar td.empty { background: #f1f5f9; }
+  table.calendar td.has-game { cursor: pointer; }
+  table.calendar td.has-game:hover { background: #f0f9ff; }
+  .day-top { display: flex; justify-content: space-between; align-items: center; }
+  .status-pin { font-size: 0.68rem; line-height: 1; }
+
+  /* 試合ラベル */
+  .game-badge {
+    margin-top: 3px; padding: 3px 2px; border-radius: 4px; color: var(--white);
+    font-size: 0.62rem; text-align: center; line-height: 1.25; font-weight: 700;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+    word-break: keep-all;
+  }
+  .game-type-tag {
+    display: inline-block; font-size: 0.56rem; background: rgba(255,255,255,0.22);
+    padding: 0 3px; border-radius: 2px; margin-bottom: 1px; font-weight: 600;
+  }
+  .vs-orix { background-color: #0b2240; }
+  .vs-softbank { background-color: #d97706; }
+  .vs-seibu { background-color: #0066b3; }
+  .vs-dena { background-color: #0055a5; }
+  .vs-rakuten { background-color: #9e1b32; }
+  .vs-lotte { background-color: #1f2937; }
+
+  /* 下部3カラム情報カード */
+  .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .card {
+    background: var(--white); border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--border-color); display: flex; flex-direction: column;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.04);
+  }
+  .card-header { padding: 9px 12px; color: var(--white); font-weight: 700; font-size: 0.92rem; display: flex; justify-content: space-between; align-items: center; }
+  .bg-blue { background-color: var(--f-dark-blue); }
+  .bg-green { background-color: var(--green); }
+  .bg-fblue { background-color: var(--f-blue); }
+  .card-body { padding: 12px; font-size: 0.84rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+  .card-title { font-weight: 800; color: var(--f-dark-blue); margin-bottom: 6px; font-size: 0.94rem; line-height: 1.35; }
+  .info-kv { margin-bottom: 3px; color: #334155; }
+  .info-kv strong { color: #0f172a; }
+  .info-list { list-style: none; margin-bottom: 4px; }
+  .info-list li {
+    padding: 7px 0; border-bottom: 1px solid #e2e8f0;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .info-list li:last-child { border-bottom: none; }
+  .list-main { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .info-list li.clickable { cursor: pointer; }
+  .info-list li.clickable:hover { background: #f8fafc; }
+
+  .btn-primary {
+    display: inline-block; text-align: center; background: var(--f-blue); color: var(--white);
+    text-decoration: none; padding: 8px 12px; border-radius: 6px; font-weight: 700;
+    border: none; cursor: pointer; font-size: 0.84rem; width: 100%; transition: background 0.15s;
+  }
+  .btn-primary:hover { background: var(--f-dark-blue); }
+  .btn-secondary {
+    display: inline-block; text-align: center; background: #e2e8f0; color: var(--text-main);
+    text-decoration: none; padding: 7px 12px; border-radius: 6px; font-weight: 700;
+    border: none; cursor: pointer; font-size: 0.82rem; transition: background 0.15s;
+  }
+  .btn-secondary:hover { background: #cbd5e1; }
+  .btn-danger {
+    background: #fee2e2; color: var(--red); border: 1px solid #fecaca;
+    padding: 6px 10px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 0.78rem;
+  }
+  .btn-danger:hover { background: #fecaca; }
+  .btn-sm { padding: 4px 8px; font-size: 0.74rem; width: auto; }
+  .link-right {
+    text-align: right; display: block; color: var(--f-blue); font-size: 0.8rem;
+    font-weight: 700; background: none; border: none; cursor: pointer; width: 100%;
+    text-decoration: none;
+  }
+  .link-right:hover { text-decoration: underline; }
+
+  /* ステータスバッジ */
+  .pill {
+    display: inline-block; font-size: 0.68rem; font-weight: 700; padding: 2px 7px;
+    border-radius: 999px; white-space: nowrap;
+  }
+  .pill-none { background: #e2e8f0; color: #475569; }
+  .pill-target { background: #dcfce7; color: #166534; }
+  .pill-applied { background: #fef3c7; color: #92400e; }
+  .pill-won { background: #dbeafe; color: #1e40af; }
+  .pill-lost { background: #fee2e2; color: #991b1b; }
+  .pill-purchased { background: #047857; color: #ffffff; }
+
+  /* お知らせ欄 */
+  .notice-box {
+    background: var(--f-light-blue); border: 1px solid #bae6fd; border-radius: 8px;
+    padding: 11px 14px; font-size: 0.83rem; color: #0369a1;
+  }
+  .notice-title { font-weight: 800; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+  .notice-link { color: #0284c7; font-weight: 700; text-decoration: none; background: none; border: none; cursor: pointer; font-size: 0.82rem; }
+  .notice-link:hover { text-decoration: underline; }
+
+  /* セクション共通 (タブ2・3) */
+  .panel-box {
+    background: var(--white); border: 1px solid var(--border-color); border-radius: 0 0 10px 10px;
+    padding: 14px; margin-bottom: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.04);
+  }
+  .panel-card {
+    background: var(--white); border: 1px solid var(--border-color); border-radius: 10px;
+    overflow: hidden; margin-bottom: 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.04);
+  }
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
+  .filter-chip {
+    padding: 5px 11px; border-radius: 999px; border: 1px solid var(--border-color);
+    background: #f8fafc; color: var(--text-main); font-size: 0.78rem; font-weight: 700; cursor: pointer;
+  }
+  .filter-chip.active { background: var(--f-blue); color: var(--white); border-color: var(--f-blue); }
+
+  /* テーブル */
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table.data-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 560px; }
+  table.data-table th {
+    background: #f1f5f9; color: var(--f-dark-blue); font-weight: 700; text-align: left;
+    padding: 8px 10px; border-bottom: 2px solid var(--border-color); white-space: nowrap;
+  }
+  table.data-table td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+  table.data-table tr:hover td { background: #f8fafc; }
+
+  /* KPIカード */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi-card {
+    background: var(--white); border: 1px solid var(--border-color); border-radius: 8px;
+    padding: 10px 12px; text-align: center;
+  }
+  .kpi-label { font-size: 0.74rem; color: var(--text-sub); font-weight: 600; }
+  .kpi-value { font-size: 1.35rem; font-weight: 800; color: var(--f-dark-blue); margin-top: 2px; }
+
+  /* フォーム */
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-group label { font-size: 0.76rem; font-weight: 700; color: var(--text-sub); }
+  .form-group input, .form-group select, .form-group textarea {
+    padding: 7px 9px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.85rem;
+    background: var(--white); color: var(--text-main);
+  }
+  .form-group textarea { resize: vertical; min-height: 60px; }
+
+  .empty-state { text-align: center; color: var(--text-sub); padding: 16px 8px; font-size: 0.82rem; }
+  .sync-bar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px;
+    font-size: 0.72rem; color: var(--text-sub); margin-top: 10px; padding: 0 2px;
+  }
+
+  /* モーダル */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+    display: none; align-items: center; justify-content: center; z-index: 100; padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    background: var(--white); border-radius: 12px; width: 100%; max-width: 480px;
+    max-height: 90vh; overflow-y: auto; box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+  }
+  .modal-header {
+    background: var(--f-blue); color: var(--white); padding: 12px 16px;
+    display: flex; justify-content: space-between; align-items: center; font-weight: 700;
+  }
+  .modal-close {
+    background: none; border: none; color: var(--white); font-size: 1.4rem;
+    cursor: pointer; line-height: 1; padding: 0 4px;
+  }
+  .modal-body { padding: 16px; font-size: 0.86rem; }
+  .modal-footer { padding: 12px 16px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* メニュードロワー */
+  .drawer-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+    display: none; z-index: 90;
+  }
+  .drawer-backdrop.open { display: block; }
+  .drawer {
+    position: fixed; top: 0; right: -300px; width: 290px; max-width: 85vw; height: 100%;
+    background: var(--white); z-index: 95; box-shadow: -4px 0 18px rgba(0,0,0,0.18);
+    transition: right 0.22s ease; display: flex; flex-direction: column;
+  }
+  .drawer.open { right: 0; }
+  .drawer-header {
+    background: var(--f-dark-blue); color: var(--white); padding: 14px 16px;
+    display: flex; justify-content: space-between; align-items: center; font-weight: 700;
+  }
+  .drawer-content { padding: 12px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+  .drawer-section { font-size: 0.72rem; font-weight: 800; color: var(--text-sub); margin-top: 8px; padding-left: 4px; }
+  .drawer-btn {
+    width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px;
+    background: #f8fafc; border: 1px solid #e2e8f0; color: var(--text-main);
+    font-size: 0.85rem; font-weight: 700; cursor: pointer; text-decoration: none; display: block;
+  }
+  .drawer-btn:hover { background: #e0f2fe; border-color: #bae6fd; }
+  .drawer-btn.danger { color: var(--red); background: #fef2f2; border-color: #fecaca; }
+
+  /* トースト */
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #0f172a; color: var(--white); padding: 9px 16px; border-radius: 8px;
+    font-size: 0.82rem; font-weight: 600; z-index: 120; opacity: 0; pointer-events: none;
+    transition: opacity 0.2s; box-shadow: 0 4px 14px rgba(0,0,0,0.25); max-width: 90vw; text-align: center;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 520px) {
+    table.calendar td { height: 70px; padding: 2px; font-size: 0.76rem; }
+    .game-badge { font-size: 0.56rem; padding: 2px 1px; }
+    .tab { font-size: 0.75rem; padding: 9px 3px; }
+  }
+
+  /* 年間カレンダーグリッド */
+  .year-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px; padding: 12px; background: #f8fafc;
+  }
+  .mini-month {
+    background: var(--white); border: 1px solid var(--border-color); border-radius: 8px;
+    overflow: hidden; cursor: pointer; transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .mini-month:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0,91,172,0.14); border-color: var(--f-blue); }
+  .mini-month.active { border: 2px solid var(--f-blue); }
+  .mini-month-head {
+    background: var(--f-blue); color: var(--white); padding: 5px 8px;
+    font-size: 0.8rem; font-weight: 800; display: flex; justify-content: space-between; align-items: center;
+  }
+  .mini-month-body { padding: 7px 8px; font-size: 0.72rem; color: var(--text-main); display: flex; flex-direction: column; gap: 3px; min-height: 58px; }
+  .mini-tag { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 0.66rem; font-weight: 700; margin-right: 3px; }
+  .mini-tag-game { background: #dbeafe; color: #1e40af; }
+  .mini-tag-event { background: #fef3c7; color: #92400e; }
+  .mini-tag-target { background: #dcfce7; color: #166534; }
+  .milestone-badge {
+    margin-top: 3px; padding: 2px 2px; border-radius: 4px;
+    background: #fef3c7; color: #92400e; border: 1px solid #fde68a;
+    font-size: 0.58rem; text-align: center; line-height: 1.2; font-weight: 700;
+  }
+  .view-toggle-btn {
+    background: rgba(255,255,255,0.22) !important; color: var(--white) !important;
+    border: 1px solid rgba(255,255,255,0.35) !important; font-size: 0.76rem !important;
+    padding: 5px 9px !important; border-radius: 6px !important; font-weight: 700 !important;
+  }
+
+
+  /* 他球場（ビジター・地方）開催バッジ */
+  .game-badge.is-away {
+    background-color: #f8fafc !important;
+    color: #334155 !important;
+    border: 1.5px dashed #64748b;
+    box-shadow: none;
+  }
+  .game-badge.is-away .game-type-tag {
+    background: #e2e8f0;
+    color: #334155;
+  }
+  .mini-tag-away { background: #f1f5f9; color: #475569; border: 1px dashed #94a3b8; }
+
+
+  /* MY FAVランクバー */
+  .rank-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 8px 12px; margin: 8px 10px 0;
+    background: linear-gradient(90deg, #004080, #005bac);
+    color: var(--white); border-radius: 8px; font-size: 0.8rem;
+    box-shadow: 0 2px 4px rgba(0,64,128,0.18);
+  }
+  .rank-bar-left { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+  .rank-bar select {
+    padding: 4px 8px; border-radius: 6px; border: none; font-size: 0.8rem;
+    font-weight: 700; color: var(--f-dark-blue); background: var(--white); cursor: pointer;
+  }
+  .rank-highlight-box {
+    margin-top: 8px; padding: 7px 10px; border-radius: 6px;
+    background: #fef3c7; border: 1px solid #fcd34d; color: #92400e;
+    font-size: 0.78rem; font-weight: 700; line-height: 1.4;
+  }
+  tr.my-rank-row td {
+    background: #fef9c3 !important;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .my-rank-tag {
+    display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+    background: #f59e0b; color: #ffffff; font-size: 0.66rem; font-weight: 800;
+  }
+
+
+  /* ランク購入日ロック＆反映 */
+  tr[data-rank-row] { transition: opacity 0.15s, background 0.15s; }
+  tr[data-rank-row]:not(.my-rank-row) {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  tr[data-rank-row].my-rank-row {
+    cursor: pointer;
+    box-shadow: inset 3px 0 0 #f59e0b;
+  }
+  tr[data-rank-row].my-rank-row:hover td {
+    background: #fef08a !important;
+  }
+  .my-rank-applied-tag {
+    display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+    background: #047857; color: #ffffff; font-size: 0.66rem; font-weight: 800;
+  }
+  /* 来場者プレゼント表示 */
+  .gift-pin { font-size: 0.68rem; margin-left: 2px; }
+  .gift-box {
+    margin-top: 8px; padding: 8px 10px; border-radius: 7px;
+    background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239;
+    font-size: 0.8rem; line-height: 1.45;
+  }
+  .gift-box strong { color: #881337; }
+
+
+  tr[data-rank-row].is-applied-other {
+    opacity: 0.92 !important;
+    cursor: pointer !important;
+    background: #fef2f2 !important;
+  }
+  .my-rank-cancel-tag {
+    display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+    background: #dc2626; color: #ffffff; font-size: 0.66rem; font-weight: 800;
+  }
+  .clear-rank-btn {
+    background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.45);
+    color: var(--white); font-size: 0.72rem; font-weight: 700; padding: 3px 8px;
+    border-radius: 6px; cursor: pointer; white-space: nowrap;
+  }
+  .clear-rank-btn:hover { background: rgba(255,255,255,0.32); }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-area">
+    <img class="logo-icon-img" src="icon-192.png" alt="Fチケット管理">
+    <div>Fチケット管理</div>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="menu-btn" id="syncLatestBtn" aria-label="最新データを取得" title="公式サイトから最新取得" style="font-size:1.1rem;">🔄</button>
+    <button type="button" class="menu-btn" id="menuOpenBtn" aria-label="メニューを開く">☰</button>
+  </div>
+</header>
+
+<div class="main-wrap">
+  <div class="rank-bar">
+    <div class="rank-bar-left">
+      <span>🎫 MYランク</span>
+      <select id="userRankSelect" aria-label="自分のFAVランク">
+        <option value="fav5">FAVランク5</option>
+        <option value="fav4">FAVランク4</option>
+        <option value="fav3" selected>FAVランク3</option>
+        <option value="fav2">FAVランク2</option>
+        <option value="fav1">FAVランク1</option>
+        <option value="owner">シーズンシートオーナー</option>
+        <option value="general">一般（F VILLAGE）</option>
+      </select>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <div id="rankSummaryText" style="font-size:0.75rem; font-weight:700; opacity:0.95;"></div>
+      <button type="button" class="clear-rank-btn" id="clearAppliedRanksBtn" style="display:none;">反映を解除</button>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab active" data-tab="dashboard" role="tab">📅 チケット管理</button>
+    <button type="button" class="tab" data-tab="lottery" role="tab">★ 抽選販売・購入管理</button>
+    <button type="button" class="tab" data-tab="archive" role="tab">🕒 アーカイブ</button>
+  </div>
+
+  <div class="container">
+    <!-- ==================== タブ1: チケット管理 ==================== -->
+    <div id="panel-dashboard" class="tab-panel active">
+      <div class="calendar-box">
+        <div class="calendar-header">
+          <div id="calendarTitle">📅 2027年 3月のカレンダー</div>
+          <div class="month-selector">
+            <select id="yearSelect" aria-label="年度">
+              <option value="2026">2026年</option>
+              <option value="2027" selected>2027年</option>
+              <option value="2028">2028年</option>
+              <option value="2029">2029年</option>
+              <option value="2030">2030年</option>
+            </select>
+            <button type="button" class="month-nav-btn" id="prevMonthBtn" aria-label="前月">‹</button>
+            <select id="monthSelect">
+              <option value="2027-01">2027年 1月</option>
+              <option value="2027-02">2027年 2月</option>
+              <option value="2027-03" selected>2027年 3月</option>
+              <option value="2027-04">2027年 4月</option>
+              <option value="2027-05">2027年 5月</option>
+              <option value="2027-06">2027年 6月</option>
+              <option value="2027-07">2027年 7月</option>
+              <option value="2027-08">2027年 8月</option>
+              <option value="2027-09">2027年 9月</option>
+              <option value="2027-10">2027年 10月</option>
+              <option value="2027-11">2027年 11月</option>
+              <option value="2027-12">2027年 12月</option>
+            </select>
+            <button type="button" class="month-nav-btn" id="nextMonthBtn" aria-label="翌月">›</button>
+            <button type="button" id="showMonthBtn">表示</button>
+            <button type="button" class="view-toggle-btn" id="toggleYearViewBtn">年間</button>
+          </div>
+        </div>
+        <div class="legend-bar">
+          <span class="legend-item"><span class="legend-dot" style="background:#0b2240;"></span>オリックス</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#d97706;"></span>ソフトバンク</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#0066b3;"></span>西武</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#0055a5;"></span>DeNA</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#f8fafc; border:1.5px dashed #64748b;"></span>他球場開催</span>
+          <span class="legend-item">🎁 来場者プレゼントあり</span>
+          <span class="legend-item">（各日タップで詳細表示・編集）</span>
+        </div>
+        <table class="calendar">
+          <thead>
+            <tr>
+              <th class="sun">日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class="sat">土</th>
+            </tr>
+          </thead>
+          <tbody id="calendarBody"></tbody>
+        </table>
+        <div id="yearGridView" class="year-grid" style="display:none;"></div>
+      </div>
+
+      <div class="info-grid">
+        <!-- 抽選販売情報 -->
+        <div class="card">
+          <div class="card-header bg-blue"><span>★ 抽選販売情報</span><span style="font-size:0.72rem; opacity:0.9;">公式反映</span></div>
+          <div class="card-body">
+            <div>
+              <div class="card-title">2027年 エスコンフィールド開幕<br>6試合 抽選販売</div>
+              <p class="info-kv"><strong>申込期間：</strong>2026/12/23(水)10:00 ～ 2027/1/5(火)23:59</p>
+              <p class="info-kv"><strong>結果発表：</strong>2027/1/12(火) 予定</p>
+              <p class="info-kv"><strong>対象試合：</strong>3/26～28・4/2～4 (6試合)</p>
+              <p class="info-kv"><strong>枚数上限：</strong>1アカウント4枚まで (クレカ限定)</p>
+              <div class="rank-highlight-box" id="dashboardRankHighlight"></div>
+            </div>
+            <button type="button" class="btn-primary" data-goto-tab="lottery">詳細を見る &gt;</button>
+          </div>
+        </div>
+
+        <!-- 購入対象 一覧 -->
+        <div class="card">
+          <div class="card-header bg-green">
+            <span>✔ 購入対象 一覧</span>
+            <span id="targetCountBadge" style="font-size:0.72rem; background:rgba(255,255,255,0.2); padding:1px 7px; border-radius:99px;">0件</span>
+          </div>
+          <div class="card-body">
+            <ul class="info-list" id="dashboardTargetList"></ul>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <button type="button" class="btn-secondary btn-sm" id="quickAddTargetBtn">+ 追加</button>
+              <button type="button" class="link-right" style="width:auto;" data-goto-tab="lottery">管理一覧を見る &gt;</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 購入履歴 -->
+        <div class="card">
+          <div class="card-header bg-blue">
+            <span>🕒 購入履歴</span>
+            <span id="historyCountBadge" style="font-size:0.72rem; background:rgba(255,255,255,0.2); padding:1px 7px; border-radius:99px;">0件</span>
+          </div>
+          <div class="card-body">
+            <ul class="info-list" id="dashboardHistoryList"></ul>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <button type="button" class="btn-secondary btn-sm" id="quickAddHistoryBtn">+ 記録を追加</button>
+              <button type="button" class="link-right" style="width:auto;" data-goto-tab="archive">履歴をもっと見る &gt;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="notice-box">
+        <div class="notice-title">
+          <span>ℹ お知らせ（北海道日本ハムファイターズ公式）</span>
+          <button type="button" class="notice-link" id="openNoticesBtn">一覧を見る &gt;</button>
+        </div>
+        <div id="latestNoticeText"></div>
+      </div>
+
+      <div class="sync-bar">
+        <span id="dataSourceLabel">公式データ基準日: 2026年12月25日（news.fighters.co.jp反映）</span>
+        <span>ローカル保存有効</span>
+      </div>
+    </div>
+
+    <!-- ==================== タブ2: 抽選販売・購入管理 ==================== -->
+    <div id="panel-lottery" class="tab-panel">
+      <div class="panel-box">
+        <h2 style="font-size:1.05rem; color:var(--f-dark-blue); margin-bottom:10px;">★ 2027年 試合別エントリー・購入管理</h2>
+        <div class="filter-bar" id="lotteryFilterBar">
+          <button type="button" class="filter-chip active" data-filter="all">すべて (13)</button>
+          <button type="button" class="filter-chip" data-filter="opening">開幕6試合</button>
+          <button type="button" class="filter-chip" data-filter="preseason">オープン戦</button>
+          <button type="button" class="filter-chip" data-filter="target">購入対象・応募中</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>日付</th>
+                <th>区分</th>
+                <th>対戦カード</th>
+                <th>開始</th>
+                <th>管理ステータス</th>
+                <th>座席・枚数メモ</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="lotteryGamesBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 公式チケット発売スケジュール -->
+      <div class="panel-card">
+        <div class="card-header bg-blue">📋 2027シーズン 公式チケット発売スケジュール</div>
+        <div class="card-body" style="gap:14px;">
+          <div>
+            <div class="card-title">1. 開幕6試合（3/26～28・4/2～4）駐車券・入場券・残席先着</div>
+            <div class="table-wrap">
+              <table class="data-table" style="min-width:420px;">
+                <thead><tr><th>発売日 (各10:00)</th><th>対象</th></tr></thead>
+                <tbody>
+                  <tr data-rank-row="owner"><td>2027年1月19日(火)</td><td>シーズンシートオーナー先行（駐車券のみ）</td></tr>
+                  <tr data-rank-row="fav5"><td>2027年1月20日(水)</td><td>FAVランク5先行発売</td></tr>
+                  <tr data-rank-row="fav4"><td>2027年1月21日(木)</td><td>FAVランク4先行発売</td></tr>
+                  <tr data-rank-row="fav3"><td>2027年1月22日(金)</td><td>FAVランク3先行発売</td></tr>
+                  <tr data-rank-row="fav2,fav1"><td>2027年1月23日(土)</td><td>FAVランク2・1先行発売</td></tr>
+                  <tr data-rank-row="general"><td>2027年1月24日(日)</td><td>一般発売（公式リセール開始）</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <div class="card-title">2. オープン戦《PRE-SEASON GAMES 2027》先着販売（2/27～3/21 全7試合）</div>
+            <div class="table-wrap">
+              <table class="data-table" style="min-width:420px;">
+                <thead><tr><th>発売日 (各10:00)</th><th>対象</th></tr></thead>
+                <tbody>
+                  <tr data-rank-row="owner"><td>2026年12月22日(火)</td><td>シーズンシートオーナー先行発売</td></tr>
+                  <tr data-rank-row="fav5"><td>2026年12月23日(水)</td><td>FAVランク5先行発売</td></tr>
+                  <tr data-rank-row="fav4"><td>2026年12月24日(木)</td><td>FAVランク4先行発売</td></tr>
+                  <tr data-rank-row="fav3"><td>2026年12月25日(金)</td><td>FAVランク3先行発売</td></tr>
+                  <tr data-rank-row="fav2,fav1"><td>2026年12月26日(土)</td><td>FAVランク2・1先行発売</td></tr>
+                  <tr data-rank-row="general"><td>2026年12月27日(日)</td><td>一般発売（公式リセール開始）</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <div class="card-title">3. 前半戦・後半戦・9月試合 発売予定</div>
+            <div class="table-wrap">
+              <table class="data-table" style="min-width:480px;">
+                <thead><tr><th>期間</th><th>対象試合</th><th>スペシャルシート抽選</th><th>スタンド座席先着</th></tr></thead>
+                <tbody>
+                  <tr><td>前半戦</td><td>2027/4/13(火)～6/13(日) 全28試合</td><td>2027年1月下旬</td><td>2027年2月中旬</td></tr>
+                  <tr><td>後半戦</td><td>2027/6/25(金)～8/25(水) 全24試合</td><td>2027年3月中旬</td><td>2027年3月下旬</td></tr>
+                  <tr><td>9月</td><td>2027/9/4(土)～9/29(水) 全13試合</td><td>2027年5月中旬</td><td>2027年5月下旬</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p style="font-size:0.75rem; color:var(--text-sub); margin-top:6px;">
+              ※3F STAR LEVEL内野スタンド座席は2026年11月25日～29日に超先行発売済（一般販売中）。<br>
+              出典: <a href="https://news.fighters.co.jp/news/111/" target="_blank" rel="noopener" style="color:var(--f-blue);">開幕6試合抽選販売概要</a> /
+              <a href="https://news.fighters.co.jp/news/129/" target="_blank" rel="noopener" style="color:var(--f-blue);">オープン戦チケット概要</a> /
+              <a href="https://news.fighters.co.jp/news/2/" target="_blank" rel="noopener" style="color:var(--f-blue);">2027年日程・販売スケジュール</a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== タブ3: アーカイブ ==================== -->
+    <div id="panel-archive" class="tab-panel">
+      <div class="panel-box">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">購入対象 / 応募中</div>
+            <div class="kpi-value" id="kpiActiveCount">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">購入済み記録数</div>
+            <div class="kpi-value" id="kpiHistoryCount">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">合計枚数</div>
+            <div class="kpi-value" id="kpiTotalQty">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">合計金額</div>
+            <div class="kpi-value" id="kpiTotalAmount">¥0</div>
+          </div>
+        </div>
+
+        <div class="panel-card" style="margin-bottom:14px;">
+          <div class="card-header bg-fblue">📩 Fチケ確認メールから自動入力</div>
+          <div class="card-body">
+            <p style="font-size:0.78rem; color:var(--text-sub); margin-bottom:6px;">
+              Fチケの「応募完了・当落結果・購入完了メール」の本文を貼り付けてボタンを押すと、下のフォームに日付・対戦相手・座席・枚数・金額・状態を自動で入力します。
+            </p>
+            <textarea id="emailPasteInput" rows="3" placeholder="ここにメール本文を貼り付け..." style="width:100%; padding:8px; border:1px solid var(--border-color); border-radius:6px; font-size:0.82rem; margin-bottom:8px; resize:vertical;"></textarea>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="button" class="btn-primary" id="parseEmailBtn" style="width:auto; padding:7px 16px;">本文を解析してフォームへ反映</button>
+              <button type="button" class="btn-secondary" id="clearEmailBtn" style="width:auto; padding:7px 12px;">クリア</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card" style="margin-bottom:14px;">
+          <div class="card-header bg-green">＋ 購入・申込履歴を追加</div>
+          <form id="addHistoryForm" class="card-body">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="histDate">試合日</label>
+                <input type="date" id="histDate" required>
+              </div>
+              <div class="form-group">
+                <label for="histOpponent">対戦相手</label>
+                <input type="text" id="histOpponent" placeholder="例: オリックス" required>
+              </div>
+              <div class="form-group">
+                <label for="histSeatSelect">席種・エリア</label>
+                <select id="histSeatSelect">
+                  <option value="">（未選択）</option>
+<optgroup label="3F STAR LEVEL">
+  <option value="3F STAR LEVEL 内野">3F STAR LEVEL 内野</option>
+  <option value="3F STAR LEVEL バックネット裏">3F STAR LEVEL バックネット裏</option>
+  <option value="3F STAR LEVEL 外野ライト">3F STAR LEVEL 外野ライト</option>
+  <option value="3F STAR LEVEL ホーム応援エリア">3F STAR LEVEL ホーム応援エリア</option>
+  <option value="3F STAR LEVEL ビジター応援エリア">3F STAR LEVEL ビジター応援エリア</option>
+  <option value="ワンだふるシート">ワンだふるシート（対象日のみ）</option>
+</optgroup>
+<optgroup label="2F MAIN LEVEL">
+  <option value="2F MAIN LEVEL 内野">2F MAIN LEVEL 内野</option>
+  <option value="2F MAIN LEVEL 外野レフト">2F MAIN LEVEL 外野レフト</option>
+  <option value="2F MAIN LEVEL ハイカウンターシート">2F MAIN LEVEL ハイカウンターシート</option>
+  <option value="2F MAIN LEVEL ホーム応援エリア">2F MAIN LEVEL ホーム応援エリア</option>
+  <option value="2F MAIN LEVEL ビジター応援エリア">2F MAIN LEVEL ビジター応援エリア</option>
+</optgroup>
+<optgroup label="1F FIELD LEVEL">
+  <option value="1F FIELD LEVEL 内野">1F FIELD LEVEL 内野</option>
+  <option value="1F FIELD LEVEL 外野">1F FIELD LEVEL 外野</option>
+  <option value="1F FIELD LEVEL ハイカウンターシート">1F FIELD LEVEL ハイカウンターシート</option>
+</optgroup>
+<optgroup label="スペシャル・その他">
+  <option value="スペシャルシート">スペシャルシート（BOX席等）</option>
+  <option value="七つ星横丁シート">七つ星横丁シート</option>
+  <option value="車いす席">車いす席</option>
+  <option value="エスコンフィールド入場券">エスコンフィールド入場券</option>
+  <option value="駐車券のみ">駐車券のみ</option>
+</optgroup>
+<option value="__custom__">その他（自由入力）</option>
+                </select>
+                <input type="text" id="histSeat" placeholder="自由入力（例: Sec.214 3列目）" style="display:none; margin-top:4px;">
+              </div>
+              <div class="form-group">
+                <label for="histQty">枚数</label>
+                <select id="histQty">
+                  <option value="1">1枚</option>
+<option value="2">2枚</option>
+<option value="3">3枚</option>
+<option value="4">4枚</option>
+<option value="5">5枚</option>
+<option value="6">6枚</option>
+<option value="7">7枚</option>
+<option value="8">8枚</option>
+<option value="9">9枚</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="histPrice">金額 (円)</label>
+                <input type="number" id="histPrice" min="0" step="100" value="0">
+              </div>
+              <div class="form-group">
+                <label for="histStatus">状態</label>
+                <select id="histStatus">
+                  <option value="purchased">購入済</option>
+                  <option value="won">当選</option>
+                  <option value="applied">抽選応募済</option>
+                  <option value="lost">落選</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="histMemo">メモ（球場・整理番号など）</label>
+              <input type="text" id="histMemo" placeholder="例: エスコンフィールド / Fチケ">
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+              <button type="submit" class="btn-primary" style="width:auto; padding:8px 20px;">履歴を保存</button>
+              <button type="button" class="btn-secondary" id="exportCsvBtn">CSV出力</button>
+              <button type="button" class="btn-secondary" id="exportJsonBtn">JSON保存</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="filter-bar" style="justify-content:space-between;">
+          <input type="text" id="archiveSearchInput" placeholder="対戦相手・席種・メモで検索..." style="padding:6px 10px; border:1px solid var(--border-color); border-radius:6px; font-size:0.84rem; min-width:200px; flex:1;">
+          <select id="archiveStatusFilter" style="padding:6px 10px; border:1px solid var(--border-color); border-radius:6px; font-size:0.84rem;">
+            <option value="all">すべての状態</option>
+            <option value="purchased">購入済</option>
+            <option value="won">当選</option>
+            <option value="applied">抽選応募済</option>
+            <option value="lost">落選</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>試合日</th>
+                <th>対戦相手</th>
+                <th>席種</th>
+                <th>枚数</th>
+                <th>金額</th>
+                <th>状態</th>
+                <th>メモ</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="archiveTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 試合詳細モーダル ==================== -->
+<div class="modal-backdrop" id="gameModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span id="gameModalTitle">試合詳細</span>
+      <button type="button" class="modal-close" data-close-modal="gameModal">&times;</button>
+    </div>
+    <div class="modal-body" id="gameModalBody"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" data-close-modal="gameModal">閉じる</button>
+      <button type="button" class="btn-primary" id="saveGameStateBtn" style="width:auto; padding:8px 18px;">保存する</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 購入対象 追加モーダル ==================== -->
+<div class="modal-backdrop" id="addTargetModal">
+  <div class="modal-box">
+    <div class="modal-header" style="background:var(--green);">
+      <span>✔ 購入対象に追加</span>
+      <button type="button" class="modal-close" data-close-modal="addTargetModal">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="filter-bar" style="margin-bottom:10px;">
+        <button type="button" class="filter-chip active" id="modeOfficialBtn">公式日程から選ぶ</button>
+        <button type="button" class="filter-chip" id="modeCustomBtn">自由入力で追加</button>
+      </div>
+      <div id="addTargetOfficialPane">
+        <div class="form-group" style="margin-bottom:10px;">
+          <label for="atGameSelect">試合を選択</label>
+          <select id="atGameSelect"></select>
+        </div>
+      </div>
+      <div id="addTargetCustomPane" style="display:none;">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="atCustomDate">試合日</label>
+            <input type="date" id="atCustomDate" value="2027-04-13">
+          </div>
+          <div class="form-group">
+            <label for="atCustomTime">開始時間</label>
+            <input type="text" id="atCustomTime" value="18:00" placeholder="例: 18:00">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label for="atCustomOpponent">対戦相手</label>
+          <input type="text" id="atCustomOpponent" placeholder="例: 楽天 / ロッテ / 阪神">
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="atStatus">ステータス</label>
+          <select id="atStatus">
+            <option value="target" selected>購入対象</option>
+            <option value="applied">抽選応募済</option>
+            <option value="won">当選</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="atQty">枚数</label>
+          <select id="atQty">
+            <option value="1">1枚</option>
+<option value="2">2枚</option>
+<option value="3">3枚</option>
+<option value="4">4枚</option>
+<option value="5">5枚</option>
+<option value="6">6枚</option>
+<option value="7">7枚</option>
+<option value="8">8枚</option>
+<option value="9">9枚</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label for="atSeatSelect">希望エリア・席種</label>
+        <select id="atSeatSelect">
+          <option value="">（未選択）</option>
+<optgroup label="3F STAR LEVEL">
+  <option value="3F STAR LEVEL 内野">3F STAR LEVEL 内野</option>
+  <option value="3F STAR LEVEL バックネット裏">3F STAR LEVEL バックネット裏</option>
+  <option value="3F STAR LEVEL 外野ライト">3F STAR LEVEL 外野ライト</option>
+  <option value="3F STAR LEVEL ホーム応援エリア">3F STAR LEVEL ホーム応援エリア</option>
+  <option value="3F STAR LEVEL ビジター応援エリア">3F STAR LEVEL ビジター応援エリア</option>
+  <option value="ワンだふるシート">ワンだふるシート（対象日のみ）</option>
+</optgroup>
+<optgroup label="2F MAIN LEVEL">
+  <option value="2F MAIN LEVEL 内野">2F MAIN LEVEL 内野</option>
+  <option value="2F MAIN LEVEL 外野レフト">2F MAIN LEVEL 外野レフト</option>
+  <option value="2F MAIN LEVEL ハイカウンターシート">2F MAIN LEVEL ハイカウンターシート</option>
+  <option value="2F MAIN LEVEL ホーム応援エリア">2F MAIN LEVEL ホーム応援エリア</option>
+  <option value="2F MAIN LEVEL ビジター応援エリア">2F MAIN LEVEL ビジター応援エリア</option>
+</optgroup>
+<optgroup label="1F FIELD LEVEL">
+  <option value="1F FIELD LEVEL 内野">1F FIELD LEVEL 内野</option>
+  <option value="1F FIELD LEVEL 外野">1F FIELD LEVEL 外野</option>
+  <option value="1F FIELD LEVEL ハイカウンターシート">1F FIELD LEVEL ハイカウンターシート</option>
+</optgroup>
+<optgroup label="スペシャル・その他">
+  <option value="スペシャルシート">スペシャルシート（BOX席等）</option>
+  <option value="七つ星横丁シート">七つ星横丁シート</option>
+  <option value="車いす席">車いす席</option>
+  <option value="エスコンフィールド入場券">エスコンフィールド入場券</option>
+  <option value="駐車券のみ">駐車券のみ</option>
+</optgroup>
+<option value="__custom__">その他（自由入力）</option>
+        </select>
+        <input type="text" id="atSeatCustom" placeholder="自由入力（例: Sec.112 5列目）" style="display:none; margin-top:4px;">
+      </div>
+      <div class="form-group">
+        <label for="atMemo">メモ（任意）</label>
+        <input type="text" id="atMemo" placeholder="例: 駐車券あり / 同行者名など">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" data-close-modal="addTargetModal">キャンセル</button>
+      <button type="button" class="btn-primary" id="saveAddTargetBtn" style="width:auto; padding:8px 18px; background:var(--green);">追加する</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== お知らせ一覧モーダル ==================== -->
+<div class="modal-backdrop" id="noticesModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>ℹ 公式お知らせ一覧</span>
+      <button type="button" class="modal-close" data-close-modal="noticesModal">&times;</button>
+    </div>
+    <div class="modal-body" id="noticesModalBody"></div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" data-close-modal="noticesModal">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 初期化確認モーダル ==================== -->
+<div class="modal-backdrop" id="resetModal">
+  <div class="modal-box">
+    <div class="modal-header" style="background:var(--red);">
+      <span>保存データの初期化確認</span>
+      <button type="button" class="modal-close" data-close-modal="resetModal">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p>端末に保存されている「購入対象ステータス」「購入履歴」「読み込んだJSONデータ」をすべて初期状態（公式2027年データ）に戻します。よろしいですか？</p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" data-close-modal="resetModal">キャンセル</button>
+      <button type="button" class="btn-danger" id="confirmResetBtn">初期化する</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 右メニュードロワー ==================== -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="menuDrawer">
+  <div class="drawer-header">
+    <span>メニュー・Termux連携</span>
+    <button type="button" class="modal-close" id="menuCloseBtn">&times;</button>
+  </div>
+  <div class="drawer-content">
+    <div class="drawer-section">データ連携（Termux / JSON）</div>
+    <button type="button" class="drawer-btn" id="drawerSyncBtn">🔄 公式サイトから最新データを自動取得</button>
+    <label class="drawer-btn" for="jsonFileInput">📥 JSONファイルを読込 (fighters_data.json)</label>
+    <input type="file" id="jsonFileInput" accept=".json,application/json" style="display:none;">
+    <button type="button" class="drawer-btn" id="drawerExportJsonBtn">💾 バックアップをJSON保存</button>
+    <button type="button" class="drawer-btn" id="drawerExportCsvBtn">📊 購入履歴をCSV出力</button>
+
+    <div class="drawer-section">ファイターズ公式サイト</div>
+    <a class="drawer-btn" href="https://ticket.fighters.co.jp/" target="_blank" rel="noopener">🎟 Fチケ（公式チケットサイト）</a>
+    <a class="drawer-btn" href="https://news.fighters.co.jp/news/111/" target="_blank" rel="noopener">🔗 開幕6試合 抽選販売概要</a>
+    <a class="drawer-btn" href="https://news.fighters.co.jp/news/129/" target="_blank" rel="noopener">🔗 オープン戦2027 チケット概要</a>
+    <a class="drawer-btn" href="https://news.fighters.co.jp/news/127/" target="_blank" rel="noopener">🔗 オープン戦2027 イベント情報</a>
+    <a class="drawer-btn" href="https://news.fighters.co.jp/news/2/" target="_blank" rel="noopener">🔗 2027年日程・販売スケジュール</a>
+    <a class="drawer-btn" href="https://www.fighters.co.jp/expansion/2026/2027opening6games/" target="_blank" rel="noopener">🔗 2027開幕6試合 特設ページ</a>
+
+    <div class="drawer-section">アプリ管理</div>
+    <button type="button" class="drawer-btn danger" id="openResetModalBtn">🗑 保存データを初期化</button>
+  </div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  const STORAGE_KEY = "f_ticket_app_state_v1";
+
+  // 北海道日本ハムファイターズ公式サイト (2026年12月25日確認) 反映データ
+  const DEFAULT_GAMES = [
+    {
+      date: "2027-02-21", opponent: "OP戦", fullOpponent: "オープン戦（対戦相手は公式発表待ち）",
+      time: "未定", type: "preseason", typeLabel: "他球場", venue: "Enagicスタジアム名護", isHome: false,
+      cssClass: "is-away", event: "《PRE-SEASON GAMES 2027》地方・春季キャンプ地開催",
+      salesInfo: "チケット販売概要は決まり次第、球団公式サイトで発表予定",
+      sourceUrl: "https://news.fighters.co.jp/news/129/"
+    },
+    {
+      date: "2027-02-23", opponent: "OP戦", fullOpponent: "オープン戦（対戦相手は公式発表待ち）",
+      time: "未定", type: "preseason", typeLabel: "他球場", venue: "Enagicスタジアム名護", isHome: false,
+      cssClass: "is-away", event: "《PRE-SEASON GAMES 2027》地方・春季キャンプ地開催（祝）",
+      salesInfo: "チケット販売概要は決まり次第、球団公式サイトで発表予定",
+      sourceUrl: "https://news.fighters.co.jp/news/129/"
+    },
+    {
+      date: "2027-03-06", opponent: "OP戦", fullOpponent: "オープン戦（対戦相手は公式発表待ち）",
+      time: "未定", type: "preseason", typeLabel: "他球場", venue: "オロナミンC球場", isHome: false,
+      cssClass: "is-away", event: "《PRE-SEASON GAMES 2027》徳島県オロナミンC球場開催",
+      salesInfo: "チケット販売概要は決まり次第、球団公式サイトで発表予定",
+      sourceUrl: "https://news.fighters.co.jp/news/129/"
+    },
+    {
+      date: "2027-02-27", opponent: "DeNA", fullOpponent: "横浜DeNAベイスターズ",
+      time: "14:00", type: "preseason", typeLabel: "OP戦", venue: "エスコンフィールドHOKKAIDO",
+      cssClass: "vs-dena", event: "《PRE-SEASON GAMES 2027》来場20,000名にクリアファイル（吉田賢吾・有薗直輝・水谷瞬）",
+      salesInfo: "先着販売: FAV先行 2026/12/22〜26 / 一般発売 2026/12/27 10:00〜",
+      sourceUrl: "https://news.fighters.co.jp/news/129/"
+    },
+    {
+      date: "2027-02-28", opponent: "DeNA", fullOpponent: "横浜DeNAベイスターズ",
+      time: "13:00", type: "preseason", typeLabel: "OP戦", venue: "エスコンフィールドHOKKAIDO",
+      cssClass: "vs-dena", event: "新入団選手お披露目セレモニー / クリアファイル（細野晴希・福島蓮）",
+      salesInfo: "先着販売: FAV先行 2026/12/22〜26 / 一般発売 2026/12/27 10:00〜",
+      sourceUrl: "https://news.fighters.co.jp/news/129/"
+    },
+    {
+      date: "2027-03-13", opponent: "西武", fullOpponent: "埼玉西武ライオンズ",
+      time: "14:00", type: "preseason", typeLabel: "OP戦", venue: "エスコンフィールドHOKKAIDO",
+      cssClass: "vs-seibu", event: "えふたんDAY（えふたんブランケット28,000名）/ クリアファイル（上原健太・田中正義・堀瑞輝・島本浩也）",
+      salesInfo: "先着販売: FAV先行 2026/12/22〜26 / 一般発売 2026/12/27 10:00〜",
+      sourceUrl: "https://news.fighters.co.jp/news/127/"
+    },
+    {
+      date: "2027-03-14", opponent: "西武", fullOpponent: "埼玉西武ライオンズ",
+      time: "13:00", type: "preseason", typeLabel: "OP戦", venue: "エスコンフィールドHOKKAIDO",
+      cssClass: "vs-seibu", event: "ワンだふるフェスティバル2027 / クリアファイル（田宮裕涼・進藤勇也）",
+      salesInfo: "先着販売: FAV先行 2026/12/22〜26 / 一般発売 2026/12/27 10:00〜",
+      sourceUrl: "https://news.fighters.co.jp/news/127/"
+    },
+    {
+      date: "2027-03-19", opponent: "DeNA", fullOpponent: "横浜DeNAベイスターズ",
+      time: "18:00", type: "preseason", typeLabel: "OP戦", venue: "エスコンフィールドHOKKAIDO",
+      cssClass: "vs-dena", event: "来場20,000名にクリアファイル（矢澤宏太・五十幡亮汰）",
+      salesInfo: "先着販売: FAV先行 2026/12/22〜26 / 一般発売 2026/12/27 10:00〜",
+      sourceUrl: "https://news.fighters.co.jp/news/127/"
+    },
+    {
+      date: "2027-03-20", opponent: "DeNA", fullOpponent: "横浜DeNAベイスターズ",
+      time: "14:00", type: "preseason", typeLabel: "OP戦", venue: "エスコンフィールドHOKKAIDO",
+      cssClass: "vs-dena", event: "来場20,000名にクリアファイル（郡司裕也・野村佑希）",
+      salesInfo: "先着販売: FAV先行 2026/12/22〜26 / 一般発売 2026/12/27 10:00〜",
+      sourceUrl: "https://news.fighters.co.jp/news/127/"
+    },
+    {
+      date: "2027-03-21", opponent: "DeNA", fullOpponent: "横浜DeNAベイスターズ",
+      time: "13:00", type: "preseason", typeLabel: "OP戦", venue: "エスコンフィールドHOKKAIDO",
+      cssClass: "vs-dena", event: "来場20,000名にクリアファイル（大塚瑠晏・山縣秀・細川凌平・奈良間大己）",
+      salesInfo: "先着販売: FAV先行 2026/12/22〜26 / 一般発売 2026/12/27 10:00〜",
+      sourceUrl: "https://news.fighters.co.jp/news/127/"
+    },
+    {
+      date: "2027-03-26", opponent: "オリックス", fullOpponent: "オリックス・バファローズ",
+      time: "18:30", type: "opening", typeLabel: "開幕戦", venue: "エスコンフィールドHOKKAIDO",
+      cssClass: "vs-orix", event: "2027年パ・リーグ公式戦 開幕戦（開始時間は予定）",
+      salesInfo: "抽選: 2026/12/23〜2027/1/5 (結果1/12) / 先着一般: 2027/1/24",
+      sourceUrl: "https://news.fighters.co.jp/news/111/"
+    },
+    {
+      date: "2027-03-27", opponent: "オリックス", fullOpponent: "オリックス・バファローズ",
+      time: "14:00", type: "opening", typeLabel: "公式戦", venue: "エスコンフィールドHOKKAIDO",
+      cssClass: "vs-orix", event: "2027年開幕6試合（開始時間は予定）",
+      salesInfo: "抽選: 2026/12/23〜2027/1/5 (結果1/12) / 先着一般: 2027/1/24",
+      sourceUrl: "https://news.fighters.co.jp/news/111/"
+    },
+    {
+      date: "2027-03-28", opponent: "オリックス", fullOpponent: "オリックス・バファローズ",
+      time: "13:00", type: "opening", typeLabel: "公式戦", venue: "エスコンフィールドHOKKAIDO",
+      cssClass: "vs-orix", event: "2027年開幕6試合（開始時間は予定）",
+      salesInfo: "抽選: 2026/12/23〜2027/1/5 (結果1/12) / 先着一般: 2027/1/24",
+      sourceUrl: "https://news.fighters.co.jp/news/111/"
+    },
+    {
+      date: "2027-04-02", opponent: "ソフトバンク", fullOpponent: "福岡ソフトバンクホークス",
+      time: "18:00", type: "opening", typeLabel: "公式戦", venue: "エスコンフィールドHOKKAIDO",
+      cssClass: "vs-softbank", event: "2027年開幕6試合（開始時間は予定）",
+      salesInfo: "抽選: 2026/12/23〜2027/1/5 (結果1/12) / 先着一般: 2027/1/24",
+      sourceUrl: "https://news.fighters.co.jp/news/111/"
+    },
+    {
+      date: "2027-04-03", opponent: "ソフトバンク", fullOpponent: "福岡ソフトバンクホークス",
+      time: "14:00", type: "opening", typeLabel: "公式戦", venue: "エスコンフィールドHOKKAIDO",
+      cssClass: "vs-softbank", event: "2027年開幕6試合（開始時間は予定）",
+      salesInfo: "抽選: 2026/12/23〜2027/1/5 (結果1/12) / 先着一般: 2027/1/24",
+      sourceUrl: "https://news.fighters.co.jp/news/111/"
+    },
+    {
+      date: "2027-04-04", opponent: "ソフトバンク", fullOpponent: "福岡ソフトバンクホークス",
+      time: "13:00", type: "opening", typeLabel: "公式戦", venue: "エスコンフィールドHOKKAIDO",
+      cssClass: "vs-softbank", event: "2027年開幕6試合（開始時間は予定）",
+      salesInfo: "抽選: 2026/12/23〜2027/1/5 (結果1/12) / 先着一般: 2027/1/24",
+      sourceUrl: "https://news.fighters.co.jp/news/111/"
+    }
+  ];
+
+  const DEFAULT_NOTICES = [
+    {
+      date: "2026/12/18",
+      title: "エスコンフィールド開催《PRE-SEASON GAMES 2027》チケット販売概要（一般発売12/27）",
+      url: "https://news.fighters.co.jp/news/129/"
+    },
+    {
+      date: "2026/12/18",
+      title: "2027年オープン戦日程発表・全7試合クリアファイルなどイベント情報",
+      url: "https://news.fighters.co.jp/news/127/"
+    },
+    {
+      date: "2026/12/15",
+      title: "2027年エスコンフィールド開幕6試合抽選販売概要（申込12/23〜1/5・発表1/12予定）",
+      url: "https://news.fighters.co.jp/news/111/"
+    },
+    {
+      date: "2026/11/13",
+      title: "2027年試合日程発表およびチケット販売スケジュールのお知らせ",
+      url: "https://news.fighters.co.jp/news/2/"
+    }
+  ];
+
+  const STATUS_META = {
+    none: { label: "未対応", pill: "pill-none", pin: "" },
+    target: { label: "購入対象", pill: "pill-target", pin: "★" },
+    applied: { label: "抽選応募済", pill: "pill-applied", pin: "応" },
+    won: { label: "当選", pill: "pill-won", pin: "当" },
+    lost: { label: "落選", pill: "pill-lost", pin: "×" },
+    purchased: { label: "購入済", pill: "pill-purchased", pin: "✔" }
+  };
+
+  function createDefaultState() {
+    return {
+      updatedAt: "2026-12-25",
+      games: DEFAULT_GAMES.map(g => Object.assign({}, g)),
+      notices: DEFAULT_NOTICES.map(n => Object.assign({}, n)),
+      // 購入対象一覧は初期状態ブランク
+      gameUserMap: {},
+      // 購入履歴はユーザーの実入力のみを保存（初期状態は空）
+      userRank: "fav3",
+      history: []
+    };
+  }
+
+  let state = loadState();
+  let currentMonth = "2027-03";
+  let currentLotteryFilter = "all";
+  let editingGameDate = null;
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.games) && parsed.gameUserMap && Array.isArray(parsed.history)) {
+          return parsed;
+        }
+      }
+    } catch (e) {}
+    return createDefaultState();
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function getWeekdayJa(dateStr) {
+    const parts = dateStr.split("-").map(Number);
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    return ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
+  }
+
+  function formatShortDate(dateStr) {
+    const parts = dateStr.split("-");
+    return `${Number(parts[1])}/${parts[2]}（${getWeekdayJa(dateStr)}）`;
+  }
+
+
+  const SEAT_PRESETS = [
+    "3F STAR LEVEL 内野", "3F STAR LEVEL バックネット裏", "3F STAR LEVEL 外野ライト",
+    "3F STAR LEVEL ホーム応援エリア", "3F STAR LEVEL ビジター応援エリア", "ワンだふるシート",
+    "2F MAIN LEVEL 内野", "2F MAIN LEVEL 外野レフト", "2F MAIN LEVEL ハイカウンターシート",
+    "2F MAIN LEVEL ホーム応援エリア", "2F MAIN LEVEL ビジター応援エリア",
+    "1F FIELD LEVEL 内野", "1F FIELD LEVEL 外野", "1F FIELD LEVEL ハイカウンターシート",
+    "スペシャルシート", "七つ星横丁シート", "車いす席", "エスコンフィールド入場券", "駐車券のみ"
+  ];
+
+  function bindSeatSelect(selectId, customInputId) {
+    const sel = document.getElementById(selectId);
+    const inp = document.getElementById(customInputId);
+    if (!sel || !inp) return;
+    sel.addEventListener("change", () => {
+      const isCustom = sel.value === "__custom__";
+      inp.style.display = isCustom ? "block" : "none";
+      if (isCustom) inp.focus();
+    });
+  }
+
+  function setSeatSelectValue(selectId, customInputId, value) {
+    const sel = document.getElementById(selectId);
+    const inp = document.getElementById(customInputId);
+    if (!sel || !inp) return;
+    const v = (value || "").trim();
+    if (!v) {
+      sel.value = "";
+      inp.value = "";
+      inp.style.display = "none";
+    } else if (SEAT_PRESETS.includes(v)) {
+      sel.value = v;
+      inp.value = "";
+      inp.style.display = "none";
+    } else {
+      sel.value = "__custom__";
+      inp.value = v;
+      inp.style.display = "block";
+    }
+  }
+
+  function getSeatSelectValue(selectId, customInputId) {
+    const sel = document.getElementById(selectId);
+    const inp = document.getElementById(customInputId);
+    if (!sel) return "";
+    if (sel.value === "__custom__") return inp ? inp.value.trim() : "";
+    return sel.value;
+  }
+
+  bindSeatSelect("histSeatSelect", "histSeat");
+  bindSeatSelect("atSeatSelect", "atSeatCustom");
+
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  // タブ切り替え
+  function switchTab(tabName) {
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.tab === tabName);
+    });
+    document.querySelectorAll(".tab-panel").forEach(panel => {
+      panel.classList.toggle("active", panel.id === `panel-${tabName}`);
+    });
+    if (tabName === "dashboard") renderDashboard();
+    if (tabName === "lottery") renderLotteryTab();
+    if (tabName === "archive") renderArchiveTab();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  document.querySelectorAll(".tab").forEach(btn => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+  document.querySelectorAll("[data-goto-tab]").forEach(btn => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.gotoTab));
+  });
+
+  // カレンダー描画
+
+  // 2027年 公式発表済みチケット・日程マイルストーン (news.fighters.co.jp/news/111, news/2)
+  const OFFICIAL_MILESTONES = {
+    "2027-01-05": "抽選申込締切",
+    "2027-01-12": "当落発表(予定)",
+    "2027-01-19": "駐車券先行",
+    "2027-01-20": "FAV5先着",
+    "2027-01-21": "FAV4先着",
+    "2027-01-22": "FAV3先着",
+    "2027-01-23": "FAV2･1先着",
+    "2027-01-24": "一般発売",
+    "2027-04-13": "前半戦開始",
+    "2027-06-13": "前半戦最終",
+    "2027-06-25": "後半戦開始",
+    "2027-08-25": "後半戦最終",
+    "2027-09-04": "9月試合開始",
+    "2027-09-29": "ホーム最終戦"
+  };
+
+  let calendarViewMode = "month"; // "month" | "year"
+
+  function renderYearGrid() {
+    const wrap = document.getElementById("yearGridView");
+    if (!wrap) return;
+    const milestones = getActiveMilestones();
+    const html = getMonthsForYear(currentYear).map(ym => {
+      const mNum = Number(ym.split("-")[1]);
+      const mGames = state.games.filter(g => (g.date || "").startsWith(ym));
+      const mTargets = mGames.filter(g => {
+        const info = state.gameUserMap[g.date];
+        return info && ["target", "applied", "won"].includes(info.status);
+      });
+      const mStones = Object.keys(milestones).filter(d => d.startsWith(ym));
+      const activeCls = ym === currentMonth ? "active" : "";
+      let body = "";
+      if (mGames.length > 0) {
+        const homeGames = mGames.filter(g => g.isHome !== false && (!g.venue || /エスコン|ES CON/i.test(g.venue)));
+        const awayGames = mGames.filter(g => g.isHome === false || (g.venue && !/エスコン|ES CON/i.test(g.venue)));
+        body += `<div>`;
+        if (homeGames.length > 0) body += `<span class="mini-tag mini-tag-game">エスコン${homeGames.length}</span>`;
+        if (awayGames.length > 0) body += `<span class="mini-tag mini-tag-away">他球場${awayGames.length}</span>`;
+        if (mTargets.length > 0) body += `<span class="mini-tag mini-tag-target">対象${mTargets.length}</span>`;
+        body += `</div>`;
+        body += mGames.slice(0, 3).map(g => {
+          const day = Number(g.date.split("-")[2]);
+          const mark = (g.isHome === false || (g.venue && !/エスコン|ES CON/i.test(g.venue))) ? "📍" : "⚾";
+          return `<div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${mark}${day}日 ${escapeHtml(g.opponent)}</div>`;
+        }).join("");
+        if (mGames.length > 3) body += `<div style="color:var(--text-sub);">ほか ${mGames.length - 3}試合</div>`;
+      }
+      if (mStones.length > 0) {
+        body += mStones.slice(0, 2).map(d => {
+          const day = Number(d.split("-")[2]);
+          return `<div><span class="mini-tag mini-tag-event">${day}日</span>${escapeHtml(milestones[d])}</div>`;
+        }).join("");
+        if (mStones.length > 2) body += `<div style="color:var(--text-sub);">ほか ${mStones.length - 2}件</div>`;
+      }
+      if (!body) {
+        body = `<div style="color:var(--text-sub);">登録試合なし（自由追加可）</div>`;
+      }
+      return `<div class="mini-month ${activeCls}" data-pick-month="${ym}">
+        <div class="mini-month-head"><span>2027年 ${mNum}月</span><span>&rsaquo;</span></div>
+        <div class="mini-month-body">${body}</div>
+      </div>`;
+    }).join("");
+    wrap.innerHTML = html;
+    wrap.querySelectorAll("[data-pick-month]").forEach(card => {
+      card.addEventListener("click", () => {
+        currentMonth = card.dataset.pickMonth;
+        calendarViewMode = "month";
+        updateCalendarViewVisibility();
+        renderCalendar();
+      });
+    });
+  }
+
+  function updateCalendarViewVisibility() {
+    const tbl = document.querySelector("table.calendar");
+    const yg = document.getElementById("yearGridView");
+    const btn = document.getElementById("toggleYearViewBtn");
+    const isYear = calendarViewMode === "year";
+    if (tbl) tbl.style.display = isYear ? "none" : "table";
+    if (yg) yg.style.display = isYear ? "grid" : "none";
+    if (btn) btn.textContent = isYear ? "月表示" : "年間";
+    if (isYear) {
+      document.getElementById("calendarTitle").textContent = `📅 ${currentYear}年 年間スケジュール`;
+      renderYearGrid();
+    }
+  }
+
+  function renderCalendar() {
+    const [year, month] = currentMonth.split("-").map(Number);
+    document.getElementById("calendarTitle").textContent = `📅 ${year}年 ${month}月のカレンダー`;
+    document.getElementById("monthSelect").value = currentMonth;
+
+    const firstDay = new Date(year, month - 1, 1).getDay();
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const totalWeeks = Math.ceil((firstDay + daysInMonth) / 7);
+
+    const gameMap = {};
+    state.games.forEach(g => { gameMap[g.date] = g; });
+
+    const tbody = document.getElementById("calendarBody");
+    tbody.innerHTML = "";
+    let date = 1;
+
+    for (let w = 0; w < totalWeeks; w++) {
+      const tr = document.createElement("tr");
+      for (let d = 0; d < 7; d++) {
+        const td = document.createElement("td");
+        if ((w === 0 && d < firstDay) || date > daysInMonth) {
+          td.className = "empty";
+        } else {
+          if (d === 0) td.classList.add("sun");
+          if (d === 6) td.classList.add("sat");
+          const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(date).padStart(2, "0")}`;
+          const game = gameMap[dateStr];
+          const userInfo = state.gameUserMap[dateStr];
+          const status = userInfo ? userInfo.status : "none";
+          const pin = STATUS_META[status] ? STATUS_META[status].pin : "";
+
+          const hasGift = game && game.event && /プレゼント|クリアファイル|ブランケット|セレモニー|DAY|フェスティバル/.test(game.event);
+          const giftPin = hasGift ? `<span class="gift-pin" title="来場者プレゼント・イベントあり">🎁</span>` : "";
+          let html = `<div class="day-top"><span>${date}${giftPin}</span><span class="status-pin">${escapeHtml(pin)}</span></div>`;
+          if (game) {
+            td.classList.add("has-game");
+            td.dataset.gameDate = dateStr;
+            const isAway = game.isHome === false || (game.venue && !/エスコン|ES CON/i.test(game.venue));
+            const badgeCls = isAway ? "is-away" : (game.cssClass || "vs-seibu");
+            const oppText = game.opponent === "OP戦" ? "OP戦" : `vs ${escapeHtml(game.opponent)}`;
+            const tagText = isAway ? "他球場" : escapeHtml(game.typeLabel || "試合");
+            html += `<div class="game-badge ${escapeHtml(badgeCls)}">
+              <span class="game-type-tag">${tagText}</span><br>
+              ${oppText}<br>(${escapeHtml(game.time)})
+            </div>`;
+            td.addEventListener("click", () => openGameModal(dateStr));
+          } else {
+            td.style.cursor = "pointer";
+            td.title = "タップして試合を追加";
+            td.addEventListener("click", () => {
+              document.getElementById("atCustomDate").value = dateStr;
+              document.getElementById("atStatus").value = "target";
+              document.getElementById("atQty").value = "2";
+              setSeatSelectValue("atSeatSelect", "atSeatCustom", "");
+              document.getElementById("atMemo").value = "";
+              document.getElementById("atCustomOpponent").value = "";
+              setAddTargetMode("custom");
+              openModal("addTargetModal");
+            });
+          }
+          const msMap = getActiveMilestones();
+          if (msMap[dateStr]) {
+            html += `<div class="milestone-badge">${escapeHtml(msMap[dateStr])}</div>`;
+          }
+          td.innerHTML = html;
+          date++;
+        }
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+  }
+
+  function renderDashboard() {
+    populateYearAndMonthSelects();
+    if (calendarViewMode === "year") { renderYearGrid(); } else { renderCalendar(); }
+
+    // 購入対象一覧
+    const targetList = document.getElementById("dashboardTargetList");
+    const targets = state.games.filter(g => {
+      const info = state.gameUserMap[g.date];
+      return info && ["target", "applied", "won"].includes(info.status);
+    });
+    document.getElementById("targetCountBadge").textContent = `${targets.length}件`;
+
+    if (targets.length === 0) {
+      targetList.innerHTML = `<li class="empty-state">まだ購入対象がありません。カレンダーの試合をタップして追加してください。</li>`;
+    } else {
+      targetList.innerHTML = targets.map(g => {
+        const info = state.gameUserMap[g.date];
+        const meta = STATUS_META[info.status] || STATUS_META.target;
+        return `<li class="clickable" data-open-game="${g.date}">
+          <div class="list-main"><strong>${formatShortDate(g.date)}</strong><span>vs ${escapeHtml(g.opponent)}</span></div>
+          <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+            <span class="pill ${meta.pill}">${meta.label}</span>
+            <button type="button" class="btn-danger" data-remove-target="${g.date}" aria-label="購入対象から削除" style="padding:3px 8px; font-size:0.72rem; line-height:1.2; white-space:nowrap;">削除</button>
+          </div>
+        </li>`;
+      }).join("");
+      targetList.querySelectorAll("[data-open-game]").forEach(el => {
+        el.addEventListener("click", () => openGameModal(el.dataset.openGame));
+      });
+      targetList.querySelectorAll("[data-remove-target]").forEach(btn => {
+        btn.addEventListener("click", e => {
+          e.stopPropagation();
+          const d = btn.dataset.removeTarget;
+          delete state.gameUserMap[d];
+          saveState();
+          renderDashboard();
+          renderLotteryTab();
+          renderArchiveTab();
+          showToast("購入対象から削除しました");
+        });
+      });
+    }
+
+    // 購入履歴
+    const historyList = document.getElementById("dashboardHistoryList");
+    const sortedHist = [...state.history].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    document.getElementById("historyCountBadge").textContent = `${sortedHist.length}件`;
+
+    if (sortedHist.length === 0) {
+      historyList.innerHTML = `<li class="empty-state" style="display:block;">購入履歴はまだ登録されていません。<br>「+ 記録を追加」から登録できます。</li>`;
+    } else {
+      historyList.innerHTML = sortedHist.slice(0, 4).map(h => {
+        const meta = STATUS_META[h.status] || STATUS_META.purchased;
+        return `<li>
+          <div class="list-main"><strong>${escapeHtml((h.date || "").replace(/-/g, "/"))}</strong><span>vs ${escapeHtml(h.opponent)}</span></div>
+          <span class="pill ${meta.pill}">${h.qty || 1}枚</span>
+        </li>`;
+      }).join("");
+    }
+
+    // お知らせ最新1件
+    const latest = state.notices[0];
+    const noticeEl = document.getElementById("latestNoticeText");
+    if (latest) {
+      noticeEl.innerHTML = `${escapeHtml(latest.date)}：${escapeHtml(latest.title)} <a href="${escapeHtml(latest.url)}" target="_blank" rel="noopener" style="color:#0284c7; font-weight:700;">詳細はこちら &gt;</a>`;
+    }
+    document.getElementById("dataSourceLabel").textContent = `公式データ基準日: ${state.updatedAt}（news.fighters.co.jp反映）`;
+    applyUserRankUI();
+  }
+
+  // タブ2: 抽選販売・購入管理
+  function renderLotteryTab() {
+    applyUserRankUI();
+    const tbody = document.getElementById("lotteryGamesBody");
+    const games = state.games.filter(g => {
+      if (currentLotteryFilter === "opening") return g.type === "opening";
+      if (currentLotteryFilter === "preseason") return g.type === "preseason";
+      if (currentLotteryFilter === "target") {
+        const info = state.gameUserMap[g.date];
+        return info && info.status !== "none";
+      }
+      return true;
+    });
+
+    if (games.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state">該当する試合がありません。</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = games.map(g => {
+      const info = state.gameUserMap[g.date] || { status: "none", seat: "", qty: 0, memo: "" };
+      const meta = STATUS_META[info.status] || STATUS_META.none;
+      const memoText = [info.seat, info.qty ? `${info.qty}枚` : "", info.memo].filter(Boolean).join(" / ") || "—";
+      return `<tr>
+        <td style="white-space:nowrap; font-weight:700;">${formatShortDate(g.date)}</td>
+        <td><span class="pill ${g.type === "opening" ? "pill-won" : "pill-none"}">${escapeHtml(g.typeLabel)}</span></td>
+        <td style="white-space:nowrap;">vs ${escapeHtml(g.opponent)}${(g.event && /プレゼント|クリアファイル|ブランケット/.test(g.event)) ? ' <span title="来場者プレゼントあり">🎁</span>' : ""}</td>
+        <td>${escapeHtml(g.time)}</td>
+        <td><span class="pill ${meta.pill}">${meta.label}</span></td>
+        <td style="font-size:0.76rem; color:var(--text-sub);">${escapeHtml(memoText)}</td>
+        <td style="white-space:nowrap;">
+          <button type="button" class="btn-secondary btn-sm" data-edit-game="${g.date}">編集</button>
+          ${info.status !== "none" ? `<button type="button" class="btn-danger" data-del-lottery-target="${g.date}" style="padding:4px 7px; font-size:0.72rem; margin-left:4px;">削除</button>` : ""}
+        </td>
+      </tr>`;
+    }).join("");
+
+    tbody.querySelectorAll("[data-edit-game]").forEach(btn => {
+      btn.addEventListener("click", () => openGameModal(btn.dataset.editGame));
+    });
+    tbody.querySelectorAll("[data-del-lottery-target]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        delete state.gameUserMap[btn.dataset.delLotteryTarget];
+        saveState();
+        renderDashboard();
+        renderLotteryTab();
+        renderArchiveTab();
+        showToast("購入対象から削除しました");
+      });
+    });
+  }
+
+  document.querySelectorAll("#lotteryFilterBar .filter-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll("#lotteryFilterBar .filter-chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active");
+      currentLotteryFilter = chip.dataset.filter;
+      renderLotteryTab();
+    });
+  });
+
+  // タブ3: アーカイブ
+  function renderArchiveTab() {
+    const activeCount = Object.values(state.gameUserMap).filter(v => ["target", "applied", "won"].includes(v.status)).length;
+    const totalQty = state.history.reduce((sum, h) => sum + (Number(h.qty) || 0), 0);
+    const totalAmount = state.history.reduce((sum, h) => sum + (Number(h.price) || 0), 0);
+
+    document.getElementById("kpiActiveCount").textContent = activeCount;
+    document.getElementById("kpiHistoryCount").textContent = state.history.length;
+    document.getElementById("kpiTotalQty").textContent = `${totalQty}枚`;
+    document.getElementById("kpiTotalAmount").textContent = `¥${totalAmount.toLocaleString("ja-JP")}`;
+
+    const q = (document.getElementById("archiveSearchInput").value || "").trim().toLowerCase();
+    const sf = document.getElementById("archiveStatusFilter").value;
+    const rows = state.history
+      .map((h, idx) => ({ h, idx }))
+      .filter(({ h }) => {
+        if (sf !== "all" && h.status !== sf) return false;
+        if (!q) return true;
+        const hay = `${h.date} ${h.opponent} ${h.seat || ""} ${h.memo || ""}`.toLowerCase();
+        return hay.includes(q);
+      })
+      .sort((a, b) => (b.h.date || "").localeCompare(a.h.date || ""));
+
+    const tbody = document.getElementById("archiveTableBody");
+    if (rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">条件に一致する履歴はありません。</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows.map(({ h, idx }) => {
+      const meta = STATUS_META[h.status] || STATUS_META.purchased;
+      return `<tr>
+        <td style="white-space:nowrap;">${escapeHtml((h.date || "").replace(/-/g, "/"))}</td>
+        <td>vs ${escapeHtml(h.opponent)}</td>
+        <td>${escapeHtml(h.seat || "—")}</td>
+        <td>${Number(h.qty) || 1}枚</td>
+        <td style="white-space:nowrap;">¥${(Number(h.price) || 0).toLocaleString("ja-JP")}</td>
+        <td><span class="pill ${meta.pill}">${meta.label}</span></td>
+        <td style="font-size:0.76rem; color:var(--text-sub);">${escapeHtml(h.memo || "—")}</td>
+        <td><button type="button" class="btn-danger" data-del-hist="${idx}">削除</button></td>
+      </tr>`;
+    }).join("");
+
+    tbody.querySelectorAll("[data-del-hist]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const i = Number(btn.dataset.delHist);
+        if (!Number.isNaN(i)) {
+          state.history.splice(i, 1);
+          saveState();
+          renderArchiveTab();
+          renderDashboard();
+          showToast("履歴を削除しました");
+        }
+      });
+    });
+  }
+
+  document.getElementById("archiveSearchInput").addEventListener("input", renderArchiveTab);
+  document.getElementById("archiveStatusFilter").addEventListener("change", renderArchiveTab);
+
+
+  // Fチケ確認メール本文パーサー
+  function parseFticketEmail(text) {
+    const t = String(text || "");
+    const res = { date: "", opponent: "", seat: "", qty: 1, price: 0, status: "purchased", memo: "" };
+
+    // 日付抽出
+    const mFull = t.match(/(20\d{2})[\/年\-](\d{1,2})[\/月\-](\d{1,2})/);
+    const mShort = t.match(/(\d{1,2})[\/月](\d{1,2})日?/);
+    if (mFull) {
+      res.date = `${mFull[1]}-${String(Number(mFull[2])).padStart(2, "0")}-${String(Number(mFull[3])).padStart(2, "0")}`;
+    } else if (mShort) {
+      res.date = `${currentYear}-${String(Number(mShort[1])).padStart(2, "0")}-${String(Number(mShort[2])).padStart(2, "0")}`;
+    }
+
+    // 対戦相手抽出
+    const oppList = [
+      ["オリックス", /オリックス|バファローズ|BUFFALOES/i],
+      ["ソフトバンク", /ソフトバンク|ホークス|HAWKS/i],
+      ["西武", /西武|ライオンズ|LIONS/i],
+      ["楽天", /楽天|イーグルス|EAGLES/i],
+      ["ロッテ", /ロッテ|マリーンズ|MARINES/i],
+      ["DeNA", /DeNA|ベイスターズ|BAYSTARS/i],
+      ["巨人", /巨人|ジャイアンツ|GIANTS/i],
+      ["阪神", /阪神|タイガース|TIGERS/i],
+      ["広島", /広島|カープ|CARP/i],
+      ["中日", /中日|ドラゴンズ|DRAGONS/i],
+      ["ヤクルト", /ヤクルト|スワローズ|SWALLOWS/i],
+    ];
+    for (const [name, re] of oppList) {
+      if (re.test(t)) { res.opponent = name; break; }
+    }
+
+    // 座席エリア抽出（プリセット優先）
+    for (const preset of SEAT_PRESETS) {
+      const compact = preset.replace(/\s+/g, "");
+      if (t.includes(preset) || t.replace(/\s+/g, "").includes(compact)) {
+        res.seat = preset;
+        break;
+      }
+    }
+    if (!res.seat) {
+      if (/3F|STAR/i.test(t)) res.seat = "3F STAR LEVEL 内野";
+      else if (/2F|MAIN/i.test(t)) res.seat = "2F MAIN LEVEL 内野";
+      else if (/1F|FIELD/i.test(t)) res.seat = "1F FIELD LEVEL 内野";
+    }
+
+    // 枚数抽出
+    const mQty = t.match(/(\d{1,2})\s*枚/);
+    if (mQty) res.qty = Math.min(9, Math.max(1, Number(mQty[1])));
+
+    // 金額抽出
+    const mPrice = t.match(/(?:合計|金額|支払|決済)?[^\d¥]{0,6}[¥￥]?([\d,]{3,7})\s*円/);
+    if (mPrice) res.price = Number(mPrice[1].replace(/,/g, "")) || 0;
+
+    // 状態抽出
+    if (/落選/.test(t)) res.status = "lost";
+    else if (/当選/.test(t)) res.status = "won";
+    else if (/応募完了|エントリー完了|お申込みを受け付け|申込完了/.test(t)) res.status = "applied";
+    else res.status = "purchased";
+
+    // メモ
+    const mNo = t.match(/(?:予約番号|申込番号|注文番号|照会番号)[\s:：]*([A-Za-z0-9\-]{4,})/);
+    res.memo = mNo ? `Fチケ ${mNo[1]}` : "Fチケ確認メール取込";
+    return res;
+  }
+
+  const parseEmailBtn = document.getElementById("parseEmailBtn");
+  if (parseEmailBtn) {
+    parseEmailBtn.addEventListener("click", () => {
+      const raw = document.getElementById("emailPasteInput").value.trim();
+      if (!raw) return showToast("メール本文を貼り付けてください");
+      const r = parseFticketEmail(raw);
+      if (r.date) document.getElementById("histDate").value = r.date;
+      if (r.opponent) document.getElementById("histOpponent").value = r.opponent;
+      setSeatSelectValue("histSeatSelect", "histSeat", r.seat);
+      document.getElementById("histQty").value = String(r.qty);
+      document.getElementById("histPrice").value = r.price;
+      document.getElementById("histStatus").value = r.status;
+      document.getElementById("histMemo").value = r.memo;
+      showToast("解析内容をフォームへ反映しました。内容を確認して「履歴を保存」を押してください");
+    });
+  }
+  const clearEmailBtn = document.getElementById("clearEmailBtn");
+  if (clearEmailBtn) {
+    clearEmailBtn.addEventListener("click", () => {
+      document.getElementById("emailPasteInput").value = "";
+    });
+  }
+
+  // 履歴追加フォーム
+  document.getElementById("addHistoryForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const record = {
+      date: document.getElementById("histDate").value,
+      opponent: document.getElementById("histOpponent").value.trim(),
+      seat: getSeatSelectValue("histSeatSelect", "histSeat"),
+      qty: Number(document.getElementById("histQty").value) || 1,
+      price: Number(document.getElementById("histPrice").value) || 0,
+      status: document.getElementById("histStatus").value,
+      memo: document.getElementById("histMemo").value.trim()
+    };
+    state.history.push(record);
+    if (record.date && state.games.some(g => g.date === record.date)) {
+      state.gameUserMap[record.date] = {
+        status: record.status,
+        seat: record.seat,
+        qty: record.qty,
+        memo: record.memo
+      };
+    }
+    saveState();
+    e.target.reset();
+    document.getElementById("histQty").value = "1";
+    document.getElementById("histPrice").value = 0;
+    setSeatSelectValue("histSeatSelect", "histSeat", "");
+    renderArchiveTab();
+    renderDashboard();
+    showToast("履歴を保存しました");
+  });
+
+  document.getElementById("quickAddHistoryBtn").addEventListener("click", () => {
+    switchTab("archive");
+    document.getElementById("histDate").focus();
+  });
+
+  // 試合詳細モーダル
+  function openGameModal(dateStr) {
+    const game = state.games.find(g => g.date === dateStr);
+    if (!game) return;
+    editingGameDate = dateStr;
+    const info = state.gameUserMap[dateStr] || { status: "none", seat: "", qty: 2, memo: "" };
+
+    document.getElementById("gameModalTitle").textContent = `${formatShortDate(game.date)} vs ${game.opponent}`;
+    document.getElementById("gameModalBody").innerHTML = `
+      <div style="margin-bottom:12px; padding:10px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+          <div style="font-weight:800; color:var(--f-dark-blue);">${escapeHtml(game.fullOpponent || game.opponent)}（${escapeHtml(game.typeLabel)}）</div>
+          <span class="pill ${(game.isHome === false || (game.venue && !/エスコン|ES CON/i.test(game.venue))) ? "pill-none" : "pill-won"}">${(game.isHome === false || (game.venue && !/エスコン|ES CON/i.test(game.venue))) ? "📍 他球場開催" : "⚾ エスコン開催"}</span>
+        </div>
+        <p class="info-kv"><strong>開始予定：</strong>${escapeHtml(game.time)} / <strong>会場：</strong>${escapeHtml(game.venue)}</p>
+        ${game.event && /プレゼント|クリアファイル|ブランケット|セレモニー|DAY|フェスティバル/.test(game.event)
+          ? `<div class="gift-box"><strong>🎁 来場者プレゼント・イベント</strong><br>${escapeHtml(game.event)}</div>`
+          : `<p class="info-kv"><strong>イベント：</strong>${escapeHtml(game.event || "—")}</p>`}
+        <p class="info-kv"><strong>販売情報：</strong>${escapeHtml(game.salesInfo || "—")}</p>
+        ${(game.isHome !== false && (game.type === "opening" || game.type === "preseason")) ? `<p class="info-kv" style="color:#b45309;"><strong>あなたの発売日（${escapeHtml(RANK_META[getUserRank()].label)}）：</strong>${escapeHtml(game.type === "opening" ? RANK_META[getUserRank()].opening : RANK_META[getUserRank()].preseason)}</p>` : ""}
+        ${game.sourceUrl ? `<a href="${escapeHtml(game.sourceUrl)}" target="_blank" rel="noopener" style="color:var(--f-blue); font-size:0.8rem; font-weight:700;">公式ページを開く &gt;</a>` : ""}
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="gmStatus">ステータス</label>
+          <select id="gmStatus">
+            <option value="none" ${info.status === "none" ? "selected" : ""}>未対応</option>
+            <option value="target" ${info.status === "target" ? "selected" : ""}>購入対象</option>
+            <option value="applied" ${info.status === "applied" ? "selected" : ""}>抽選応募済</option>
+            <option value="won" ${info.status === "won" ? "selected" : ""}>当選</option>
+            <option value="lost" ${info.status === "lost" ? "selected" : ""}>落選</option>
+            <option value="purchased" ${info.status === "purchased" ? "selected" : ""}>購入済</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="gmQty">希望/購入枚数</label>
+          <select id="gmQty">
+            <option value="1">1枚</option>
+<option value="2">2枚</option>
+<option value="3">3枚</option>
+<option value="4">4枚</option>
+<option value="5">5枚</option>
+<option value="6">6枚</option>
+<option value="7">7枚</option>
+<option value="8">8枚</option>
+<option value="9">9枚</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label for="gmSeatSelect">希望/購入エリア</label>
+        <select id="gmSeatSelect">
+          <option value="">（未選択）</option>
+<optgroup label="3F STAR LEVEL">
+  <option value="3F STAR LEVEL 内野">3F STAR LEVEL 内野</option>
+  <option value="3F STAR LEVEL バックネット裏">3F STAR LEVEL バックネット裏</option>
+  <option value="3F STAR LEVEL 外野ライト">3F STAR LEVEL 外野ライト</option>
+  <option value="3F STAR LEVEL ホーム応援エリア">3F STAR LEVEL ホーム応援エリア</option>
+  <option value="3F STAR LEVEL ビジター応援エリア">3F STAR LEVEL ビジター応援エリア</option>
+  <option value="ワンだふるシート">ワンだふるシート（対象日のみ）</option>
+</optgroup>
+<optgroup label="2F MAIN LEVEL">
+  <option value="2F MAIN LEVEL 内野">2F MAIN LEVEL 内野</option>
+  <option value="2F MAIN LEVEL 外野レフト">2F MAIN LEVEL 外野レフト</option>
+  <option value="2F MAIN LEVEL ハイカウンターシート">2F MAIN LEVEL ハイカウンターシート</option>
+  <option value="2F MAIN LEVEL ホーム応援エリア">2F MAIN LEVEL ホーム応援エリア</option>
+  <option value="2F MAIN LEVEL ビジター応援エリア">2F MAIN LEVEL ビジター応援エリア</option>
+</optgroup>
+<optgroup label="1F FIELD LEVEL">
+  <option value="1F FIELD LEVEL 内野">1F FIELD LEVEL 内野</option>
+  <option value="1F FIELD LEVEL 外野">1F FIELD LEVEL 外野</option>
+  <option value="1F FIELD LEVEL ハイカウンターシート">1F FIELD LEVEL ハイカウンターシート</option>
+</optgroup>
+<optgroup label="スペシャル・その他">
+  <option value="スペシャルシート">スペシャルシート（BOX席等）</option>
+  <option value="七つ星横丁シート">七つ星横丁シート</option>
+  <option value="車いす席">車いす席</option>
+  <option value="エスコンフィールド入場券">エスコンフィールド入場券</option>
+  <option value="駐車券のみ">駐車券のみ</option>
+</optgroup>
+<option value="__custom__">その他（自由入力）</option>
+        </select>
+        <input type="text" id="gmSeat" value="${escapeHtml(info.seat || "")}" placeholder="自由入力（例: Sec.214 3列目）" style="display:none; margin-top:4px;">
+      </div>
+      <div class="form-group">
+        <label for="gmMemo">メモ</label>
+        <textarea id="gmMemo" placeholder="同行者・駐車券メモなど">${escapeHtml(info.memo || "")}</textarea>
+      </div>
+      <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center;">
+        <a href="https://ticket.fighters.co.jp/" target="_blank" rel="noopener" class="btn-primary btn-sm" style="width:auto; text-decoration:none; background:#0284c7;">🎟 Fチケで開く</a>
+        <button type="button" class="btn-secondary btn-sm" id="copyToHistoryBtn">購入履歴フォームへ送る</button>
+        ${state.gameUserMap[dateStr] ? `<button type="button" class="btn-danger" id="removeFromModalBtn">対象から削除</button>` : ""}
+      </div>
+    `;
+    bindSeatSelect("gmSeatSelect", "gmSeat");
+    setSeatSelectValue("gmSeatSelect", "gmSeat", info.seat || "");
+    document.getElementById("gmQty").value = String(Math.min(9, Math.max(1, Number(info.qty) || 2)));
+    document.getElementById("copyToHistoryBtn").addEventListener("click", () => {
+      document.getElementById("histDate").value = game.date;
+      document.getElementById("histOpponent").value = game.opponent;
+      setSeatSelectValue("histSeatSelect", "histSeat", getSeatSelectValue("gmSeatSelect", "gmSeat"));
+      document.getElementById("histQty").value = Number(document.getElementById("gmQty").value) || 1;
+      document.getElementById("histStatus").value = "purchased";
+      closeModal("gameModal");
+      switchTab("archive");
+      document.getElementById("histPrice").focus();
+    });
+    const rmBtn = document.getElementById("removeFromModalBtn");
+    if (rmBtn) {
+      rmBtn.addEventListener("click", () => {
+        delete state.gameUserMap[dateStr];
+        saveState();
+        closeModal("gameModal");
+        renderDashboard();
+        renderLotteryTab();
+        renderArchiveTab();
+        showToast("購入対象から削除しました");
+      });
+    }
+    openModal("gameModal");
+  }
+
+  document.getElementById("saveGameStateBtn").addEventListener("click", () => {
+    if (!editingGameDate) return;
+    const status = document.getElementById("gmStatus").value;
+    const seat = getSeatSelectValue("gmSeatSelect", "gmSeat");
+    const qty = Number(document.getElementById("gmQty").value) || 1;
+    const memo = document.getElementById("gmMemo").value.trim();
+
+    if (status === "none" && !seat && !memo) {
+      delete state.gameUserMap[editingGameDate];
+    } else {
+      state.gameUserMap[editingGameDate] = { status, seat, qty, memo };
+    }
+    saveState();
+    closeModal("gameModal");
+    renderDashboard();
+    renderLotteryTab();
+    showToast("試合ステータスを保存しました");
+  });
+
+
+  // 購入対象一覧の追加モーダル
+  let addTargetMode = "official";
+
+  function setAddTargetMode(mode) {
+    addTargetMode = mode;
+    document.getElementById("modeOfficialBtn").classList.toggle("active", mode === "official");
+    document.getElementById("modeCustomBtn").classList.toggle("active", mode === "custom");
+    document.getElementById("addTargetOfficialPane").style.display = mode === "official" ? "block" : "none";
+    document.getElementById("addTargetCustomPane").style.display = mode === "custom" ? "block" : "none";
+  }
+
+  function openAddTargetModal() {
+    const sel = document.getElementById("atGameSelect");
+    const candidates = state.games.filter(g => {
+      const info = state.gameUserMap[g.date];
+      return !(info && ["target", "applied", "won"].includes(info.status));
+    });
+    const list = candidates.length > 0 ? candidates : state.games;
+    sel.innerHTML = list.map(g => `<option value="${g.date}">${formatShortDate(g.date)} vs ${escapeHtml(g.opponent)} (${escapeHtml(g.time)})</option>`).join("");
+    document.getElementById("atStatus").value = "target";
+    document.getElementById("atQty").value = "2";
+    setSeatSelectValue("atSeatSelect", "atSeatCustom", "");
+    document.getElementById("atMemo").value = "";
+    document.getElementById("atCustomOpponent").value = "";
+    setAddTargetMode(candidates.length > 0 ? "official" : "custom");
+    openModal("addTargetModal");
+  }
+
+  function getOpponentCss(opp) {
+    if (/オリックス|BUFFALO/i.test(opp)) return "vs-orix";
+    if (/ソフトバンク|HAWKS/i.test(opp)) return "vs-softbank";
+    if (/西武|LIONS/i.test(opp)) return "vs-seibu";
+    if (/DeNA|横浜|BAY/i.test(opp)) return "vs-dena";
+    if (/楽天|EAGLES/i.test(opp)) return "vs-rakuten";
+    if (/ロッテ|MARINES/i.test(opp)) return "vs-lotte";
+    return "vs-seibu";
+  }
+
+  document.getElementById("quickAddTargetBtn").addEventListener("click", openAddTargetModal);
+  document.getElementById("modeOfficialBtn").addEventListener("click", () => setAddTargetMode("official"));
+  document.getElementById("modeCustomBtn").addEventListener("click", () => setAddTargetMode("custom"));
+
+  document.getElementById("saveAddTargetBtn").addEventListener("click", () => {
+    const status = document.getElementById("atStatus").value;
+    const qty = Number(document.getElementById("atQty").value) || 1;
+    const memo = document.getElementById("atMemo").value.trim();
+
+    if (addTargetMode === "official") {
+      const dateStr = document.getElementById("atGameSelect").value;
+      if (!dateStr) return showToast("試合を選択してください");
+      state.gameUserMap[dateStr] = { status, seat: getSeatSelectValue("atSeatSelect", "atSeatCustom"), qty, memo };
+    } else {
+      const dateStr = document.getElementById("atCustomDate").value;
+      const opponent = document.getElementById("atCustomOpponent").value.trim();
+      const time = document.getElementById("atCustomTime").value.trim() || "未定";
+      if (!dateStr || !opponent) {
+        return showToast("試合日と対戦相手を入力してください");
+      }
+      if (!state.games.some(g => g.date === dateStr)) {
+        state.games.push({
+          date: dateStr,
+          opponent,
+          fullOpponent: opponent,
+          time,
+          type: "custom",
+          typeLabel: "追加",
+          venue: "エスコンフィールドHOKKAIDO",
+          cssClass: getOpponentCss(opponent),
+          event: "手動で追加した試合",
+          salesInfo: memo || "手動登録",
+          sourceUrl: ""
+        });
+        state.games.sort((a, b) => a.date.localeCompare(b.date));
+      }
+      state.gameUserMap[dateStr] = { status, seat: getSeatSelectValue("atSeatSelect", "atSeatCustom"), qty, memo };
+    }
+    saveState();
+    closeModal("addTargetModal");
+    renderDashboard();
+    renderLotteryTab();
+    renderArchiveTab();
+    showToast("購入対象に追加しました");
+  });
+
+  // お知らせ一覧モーダル
+  document.getElementById("openNoticesBtn").addEventListener("click", () => {
+    const body = document.getElementById("noticesModalBody");
+    body.innerHTML = `<ul class="info-list">${state.notices.map(n => `
+      <li style="flex-direction:column; align-items:flex-start; gap:3px;">
+        <span style="font-size:0.75rem; color:var(--text-sub); font-weight:700;">${escapeHtml(n.date)}</span>
+        <a href="${escapeHtml(n.url)}" target="_blank" rel="noopener" style="color:var(--f-blue); font-weight:700; text-decoration:none;">${escapeHtml(n.title)} &gt;</a>
+      </li>`).join("")}</ul>`;
+    openModal("noticesModal");
+  });
+
+  // 月切替
+  let currentYear = 2027;
+
+  function getMonthsForYear(year) {
+    return Array.from({length: 12}, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
+  }
+
+  function populateYearAndMonthSelects() {
+    const yearSel = document.getElementById("yearSelect");
+    const monthSel = document.getElementById("monthSelect");
+    if (!yearSel || !monthSel) return;
+    const yearsSet = new Set([2026, 2027, 2028, 2029, 2030, currentYear]);
+    state.games.forEach(g => {
+      const y = Number((g.date || "").slice(0, 4));
+      if (y >= 2020 && y <= 2100) yearsSet.add(y);
+    });
+    const years = Array.from(yearsSet).sort((a, b) => a - b);
+    yearSel.innerHTML = years.map(y => `<option value="${y}" ${y === currentYear ? "selected" : ""}>${y}年</option>`).join("");
+
+    const mList = getMonthsForYear(currentYear);
+    if (!mList.includes(currentMonth)) {
+      const curM = currentMonth.split("-")[1] || "03";
+      currentMonth = `${currentYear}-${curM}`;
+    }
+    monthSel.innerHTML = mList.map((ym, idx) => `<option value="${ym}" ${ym === currentMonth ? "selected" : ""}>${idx + 1}月</option>`).join("");
+  }
+
+  function getActiveMilestones() {
+    if (state.milestones && typeof state.milestones === "object") {
+      return Object.assign({}, OFFICIAL_MILESTONES, state.milestones);
+    }
+    return OFFICIAL_MILESTONES;
+  }
+  document.getElementById("showMonthBtn").addEventListener("click", () => {
+    currentMonth = document.getElementById("monthSelect").value;
+    calendarViewMode = "month";
+    updateCalendarViewVisibility();
+    renderCalendar();
+  });
+  document.getElementById("toggleYearViewBtn").addEventListener("click", () => {
+    calendarViewMode = calendarViewMode === "year" ? "month" : "year";
+    updateCalendarViewVisibility();
+    if (calendarViewMode === "month") renderCalendar();
+  });
+  document.getElementById("monthSelect").addEventListener("change", e => {
+    currentMonth = e.target.value;
+    calendarViewMode = "month";
+    updateCalendarViewVisibility();
+    renderCalendar();
+  });
+  document.getElementById("yearSelect").addEventListener("change", e => {
+    currentYear = Number(e.target.value) || currentYear;
+    const mPart = (currentMonth.split("-")[1]) || "03";
+    currentMonth = `${currentYear}-${mPart}`;
+    populateYearAndMonthSelects();
+    if (calendarViewMode === "year") {
+      updateCalendarViewVisibility();
+    } else {
+      renderCalendar();
+    }
+  });
+  document.getElementById("prevMonthBtn").addEventListener("click", () => {
+    let [y, m] = currentMonth.split("-").map(Number);
+    m -= 1;
+    if (m < 1) { y -= 1; m = 12; }
+    currentYear = y;
+    currentMonth = `${y}-${String(m).padStart(2, "0")}`;
+    populateYearAndMonthSelects();
+    calendarViewMode = "month";
+    updateCalendarViewVisibility();
+    renderCalendar();
+  });
+  document.getElementById("nextMonthBtn").addEventListener("click", () => {
+    let [y, m] = currentMonth.split("-").map(Number);
+    m += 1;
+    if (m > 12) { y += 1; m = 1; }
+    currentYear = y;
+    currentMonth = `${y}-${String(m).padStart(2, "0")}`;
+    populateYearAndMonthSelects();
+    calendarViewMode = "month";
+    updateCalendarViewVisibility();
+    renderCalendar();
+  });
+
+  // モーダル・ドロワー開閉
+  function openModal(id) { document.getElementById(id).classList.add("open"); }
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+  document.querySelectorAll("[data-close-modal]").forEach(btn => {
+    btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+  });
+  document.querySelectorAll(".modal-backdrop").forEach(bg => {
+    bg.addEventListener("click", e => { if (e.target === bg) bg.classList.remove("open"); });
+  });
+
+  function openDrawer() {
+    document.getElementById("menuDrawer").classList.add("open");
+    document.getElementById("drawerBackdrop").classList.add("open");
+  }
+  function closeDrawer() {
+    document.getElementById("menuDrawer").classList.remove("open");
+    document.getElementById("drawerBackdrop").classList.remove("open");
+  }
+  document.getElementById("menuOpenBtn").addEventListener("click", openDrawer);
+  document.getElementById("menuCloseBtn").addEventListener("click", closeDrawer);
+  document.getElementById("drawerBackdrop").addEventListener("click", closeDrawer);
+
+  // エクスポート / インポート (Termux連携)
+  function downloadFile(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportJson() {
+    downloadFile(JSON.stringify(state, null, 2), "fighters_ticket_backup.json", "application/json");
+    showToast("JSONバックアップを保存しました");
+    closeDrawer();
+  }
+
+  function exportCsv() {
+    const header = ["試合日", "対戦相手", "席種", "枚数", "金額", "状態", "メモ"];
+    const lines = [header.join(",")];
+    state.history.forEach(h => {
+      const cols = [h.date, h.opponent, h.seat || "", h.qty || 1, h.price || 0, (STATUS_META[h.status] || {}).label || h.status, h.memo || ""]
+        .map(v => `"${String(v).replace(/"/g, '""')}"`);
+      lines.push(cols.join(","));
+    });
+    downloadFile("\uFEFF" + lines.join("\n"), "fighters_ticket_history.csv", "text/csv;charset=utf-8");
+    showToast("CSVを出力しました");
+    closeDrawer();
+  }
+
+  document.getElementById("exportJsonBtn").addEventListener("click", exportJson);
+  document.getElementById("drawerExportJsonBtn").addEventListener("click", exportJson);
+  document.getElementById("exportCsvBtn").addEventListener("click", exportCsv);
+  document.getElementById("drawerExportCsvBtn").addEventListener("click", exportCsv);
+
+  document.getElementById("jsonFileInput").addEventListener("change", e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (Array.isArray(data.games) && data.games.length > 0) state.games = data.games;
+        if (Array.isArray(data.notices) && data.notices.length > 0) state.notices = data.notices;
+        if (data.updatedAt) state.updatedAt = data.updatedAt;
+        if (data.milestones && typeof data.milestones === "object") state.milestones = data.milestones;
+        if (data.gameUserMap && typeof data.gameUserMap === "object") state.gameUserMap = data.gameUserMap;
+        if (Array.isArray(data.history)) state.history = data.history;
+        saveState();
+        renderDashboard();
+        renderLotteryTab();
+        renderArchiveTab();
+        closeDrawer();
+        showToast("JSONデータを読み込みました");
+      } catch (err) {
+        showToast("JSONの形式が正しくありません");
+      }
+      e.target.value = "";
+    };
+    reader.readAsText(file, "utf-8");
+  });
+
+  // 初期化
+  document.getElementById("openResetModalBtn").addEventListener("click", () => {
+    closeDrawer();
+    openModal("resetModal");
+  });
+  document.getElementById("confirmResetBtn").addEventListener("click", () => {
+    state = createDefaultState();
+    saveState();
+    closeModal("resetModal");
+    renderDashboard();
+    renderLotteryTab();
+    renderArchiveTab();
+    showToast("データを初期状態に戻しました");
+  });
+
+
+  const RANK_META = {
+    owner:   { label: "シーズンシートオーナー", miles: "—",  opening: "2027/1/19(火) 10:00〜（駐車券のみ）", preseason: "2026/12/22(火) 10:00〜", lotteryNote: "オーナー先行は駐車券のみ（観戦券はFAVランク／一般で申込）" },
+    fav5:    { label: "FAVランク5",             miles: "3%", opening: "2027/1/20(水) 10:00〜",               preseason: "2026/12/23(水) 10:00〜", lotteryNote: "スタンド座席は最優先抽選対象" },
+    fav4:    { label: "FAVランク4",             miles: "3%", opening: "2027/1/21(木) 10:00〜",               preseason: "2026/12/24(木) 10:00〜", lotteryNote: "スタンド座席はFAV優先抽選対象" },
+    fav3:    { label: "FAVランク3",             miles: "3%", opening: "2027/1/22(金) 10:00〜",               preseason: "2026/12/25(金) 10:00〜", lotteryNote: "スタンド座席はFAV優先抽選対象" },
+    fav2:    { label: "FAVランク2",             miles: "3%", opening: "2027/1/23(土) 10:00〜",               preseason: "2026/12/26(土) 10:00〜", lotteryNote: "スタンド座席はFAV優先抽選対象" },
+    fav1:    { label: "FAVランク1",             miles: "3%", opening: "2027/1/23(土) 10:00〜",               preseason: "2026/12/26(土) 10:00〜", lotteryNote: "スタンド座席はFAV優先抽選対象" },
+    general: { label: "一般（F VILLAGE）",      miles: "1%", opening: "2027/1/24(日) 10:00〜",               preseason: "2026/12/27(日) 10:00〜", lotteryNote: "スペシャルシートはランダム抽選対象" }
+  };
+
+  function getUserRank() {
+    const r = state.userRank;
+    return RANK_META[r] ? r : "fav3";
+  }
+
+  function applyUserRankUI() {
+    const rank = getUserRank();
+    const meta = RANK_META[rank];
+    const sel = document.getElementById("userRankSelect");
+    if (sel) sel.value = rank;
+    const sum = document.getElementById("rankSummaryText");
+    if (sum) sum.textContent = `Fマイル還元: ${meta.miles} ｜ 開幕先着: ${meta.opening.replace("2027/", "")}`;
+    const hi = document.getElementById("dashboardRankHighlight");
+    if (hi) {
+      hi.innerHTML = `【${escapeHtml(meta.label)}】<br>開幕先着：${escapeHtml(meta.opening)}<br>OP戦先着：${escapeHtml(meta.preseason)}<br><span style="font-weight:600;">${escapeHtml(meta.lotteryNote)}</span>`;
+    }
+    const appliedDates = Array.isArray(state.appliedRankDates) ? state.appliedRankDates : [];
+    document.querySelectorAll("tr[data-rank-row]").forEach(tr => {
+      const list = (tr.dataset.rankRow || "").split(",");
+      const isMine = list.includes(rank);
+      tr.classList.toggle("my-rank-row", isMine);
+      tr.setAttribute("aria-disabled", isMine ? "false" : "true");
+
+      // 日付セルから YYYY-MM-DD を抽出
+      const dText = tr.children[0] ? tr.children[0].textContent : "";
+      const dm = dText.match(/(20\d{2})年(\d{1,2})月(\d{1,2})日/);
+      const rowDate = dm ? `${dm[1]}-${String(Number(dm[2])).padStart(2, "0")}-${String(Number(dm[3])).padStart(2, "0")}` : "";
+      const isApplied = rowDate && appliedDates.includes(rowDate);
+
+      tr.classList.toggle("is-applied-other", !isMine && isApplied);
+      tr.setAttribute("aria-disabled", (isMine || isApplied) ? "false" : "true");
+
+      tr.querySelectorAll(".my-rank-tag, .my-rank-applied-tag, .my-rank-cancel-tag").forEach(el => el.remove());
+      if (tr.children[1]) {
+        if (isMine) {
+          const tag = document.createElement("span");
+          tag.className = isApplied ? "my-rank-applied-tag" : "my-rank-tag";
+          tag.textContent = isApplied ? "✔ カレンダー反映済（タップで解除）" : "タップで反映";
+          tr.children[1].appendChild(tag);
+        } else if (isApplied) {
+          const tag = document.createElement("span");
+          tag.className = "my-rank-cancel-tag";
+          tag.textContent = "前ランク反映済（タップで取消）";
+          tr.children[1].appendChild(tag);
+        }
+      }
+
+      if (!tr._rankClickBound) {
+        tr._rankClickBound = true;
+        tr.addEventListener("click", () => {
+          const curRank = getUserRank();
+          const curList = (tr.dataset.rankRow || "").split(",");
+          const txt = tr.children[0] ? tr.children[0].textContent : "";
+          const m = txt.match(/(20\d{2})年(\d{1,2})月(\d{1,2})日/);
+          if (!m) return;
+          const iso = `${m[1]}-${String(Number(m[2])).padStart(2, "0")}-${String(Number(m[3])).padStart(2, "0")}`;
+          if (!Array.isArray(state.appliedRankDates)) state.appliedRankDates = [];
+          if (!state.milestones || typeof state.milestones !== "object") state.milestones = {};
+          const idx = state.appliedRankDates.indexOf(iso);
+
+          // 別ランクの行は、すでに反映済みのときだけ「取消」を許可
+          if (!curList.includes(curRank) && idx < 0) return;
+
+          if (idx >= 0) {
+            state.appliedRankDates.splice(idx, 1);
+            delete state.milestones[iso];
+            showToast(`${Number(m[2])}/${Number(m[3])} の購入日反映を取り消しました`);
+          } else {
+            state.appliedRankDates.push(iso);
+            state.milestones[iso] = `MY発売日(${RANK_META[curRank].label.replace("シーズンシート", "")})`;
+            currentYear = Number(m[1]);
+            currentMonth = `${m[1]}-${String(Number(m[2])).padStart(2, "0")}`;
+            showToast(`${Number(m[2])}/${Number(m[3])} をカレンダーに反映しました！`);
+          }
+          saveState();
+          applyUserRankUI();
+          renderDashboard();
+        });
+      }
+    });
+    const clearBtn = document.getElementById("clearAppliedRanksBtn");
+    if (clearBtn) {
+      clearBtn.style.display = appliedDates.length > 0 ? "inline-block" : "none";
+      clearBtn.textContent = `反映を解除 (${appliedDates.length})`;
+    }
+  }
+
+  const clearRanksBtnEl = document.getElementById("clearAppliedRanksBtn");
+  if (clearRanksBtnEl) {
+    clearRanksBtnEl.addEventListener("click", () => {
+      if (Array.isArray(state.appliedRankDates) && state.milestones) {
+        state.appliedRankDates.forEach(d => {
+          if (state.milestones[d] && String(state.milestones[d]).startsWith("MY発売日")) {
+            delete state.milestones[d];
+          }
+        });
+      }
+      state.appliedRankDates = [];
+      saveState();
+      applyUserRankUI();
+      renderDashboard();
+      showToast("反映していたランク購入日をすべて取り消しました");
+    });
+  }
+
+  const rankSelEl = document.getElementById("userRankSelect");
+  if (rankSelEl) {
+    rankSelEl.addEventListener("change", e => {
+      state.userRank = e.target.value;
+      saveState();
+      applyUserRankUI();
+      showToast(`MYランクを「${RANK_META[getUserRank()].label}」に保存しました`);
+    });
+  }
+
+  // 初期表示
+  document.getElementById("histDate").value = "2027-03-26";
+  renderDashboard();
+
+  // Termux サーバー稼働時：起動時の自動読込＆ワンタップ最新取得
+  function mergeOfficialData(data, silent) {
+    if (!data || typeof data !== "object") return false;
+    let changed = false;
+    if (Array.isArray(data.games) && data.games.length > 0) {
+      const merged = {};
+      state.games.forEach(g => { merged[g.date] = g; });
+      data.games.forEach(g => {
+        const old = merged[g.date];
+        if (old && old.event && (!g.event || g.event.includes("自動取得"))) {
+          merged[g.date] = Object.assign({}, g, { event: old.event });
+        } else {
+          merged[g.date] = g;
+        }
+      });
+      state.games = Object.keys(merged).sort().map(k => merged[k]);
+      changed = true;
+    }
+    if (Array.isArray(data.notices) && data.notices.length > 0) {
+      state.notices = data.notices;
+      changed = true;
+    }
+    if (data.milestones && typeof data.milestones === "object") {
+      state.milestones = data.milestones;
+      changed = true;
+    }
+    if (data.updatedAt) {
+      state.updatedAt = data.updatedAt;
+      changed = true;
+    }
+    if (changed) {
+      saveState();
+      renderDashboard();
+      renderLotteryTab();
+      renderArchiveTab();
+      if (!silent) showToast(`最新データを反映しました (${state.games.length}試合)`);
+    }
+    return changed;
+  }
+
+  async function autoLoadServerData() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    try {
+      const res = await fetch("./fighters_data.json?t=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      mergeOfficialData(data, true);
+    } catch (e) {}
+  }
+
+  async function refreshFromOfficial() {
+    if (!/^https?:$/.test(location.protocol)) {
+      showToast("Termuxサーバー起動時に自動取得できます");
+      return;
+    }
+    showToast("公式サイトから最新データを取得中...");
+    try {
+      const res = await fetch("./api/refresh", { method: "POST", cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const json = await res.json();
+      if (json && json.ok && json.data) {
+        const ok = mergeOfficialData(json.data, false);
+        if (!ok) showToast("取得できる新規試合データがありませんでした");
+      } else {
+        showToast("取得できませんでした。通信状態を確認してください");
+      }
+    } catch (e) {
+      showToast("Termuxサーバーに接続できません");
+    }
+    closeDrawer();
+  }
+
+  const syncBtn = document.getElementById("syncLatestBtn");
+  if (syncBtn) syncBtn.addEventListener("click", refreshFromOfficial);
+  const drawerSyncBtn = document.getElementById("drawerSyncBtn");
+  if (drawerSyncBtn) drawerSyncBtn.addEventListener("click", refreshFromOfficial);
+
+  autoLoadServerData();
+})();
+</script>
+</body>
+</html>
